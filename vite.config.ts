@@ -23,6 +23,25 @@ export default defineConfig({
         runes: ({ filename }) => (filename.split(/[/\\]/).includes("node_modules") ? undefined : true),
       },
       adapter: adapter(),
+      // SvelteKit adds a nonce for its own inline scripts to script-src on every page
+      csp: {
+        mode: "auto",
+        directives: {
+          "default-src": ["self"],
+          // The hash lets Svelte's `onerror="this.__e=event"` run, so an image that fails before the page starts still shows its fallback
+          "script-src": ["self", "https://umami.vps.jamesmddoyle.com", "unsafe-hashes", "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I="],
+          "connect-src": ["self", "https://umami.vps.jamesmddoyle.com", "https://glitchtip.vps.jamesmddoyle.com"],
+          // Articles can show an image from any https address
+          "img-src": ["self", "data:", "https:"],
+          // Svelte writes style attributes and transition styles into the page
+          "style-src": ["self", "unsafe-inline"],
+          "font-src": ["self"],
+          "object-src": ["none"],
+          "base-uri": ["self"],
+          "form-action": ["self"],
+          "frame-ancestors": ["none"],
+        },
+      },
       // Every stylesheet is under 12kB, so all of a page's CSS goes in the HTML and nothing blocks the first paint
       inlineStyleThreshold: 12_288,
       typescript: {
