@@ -7,6 +7,11 @@ declare global {
   const __GIT_SHA__: string;
   const __BUILT_AT__: string;
 
+  /** Added by the Umami script, when it loads */
+  interface Window {
+    umami?: { track(name: string, data?: Record<string, string>): void };
+  }
+
   namespace App {
     interface Locals {
       /** The signed-in admin, or null. Looked up on every page, but only when a session cookie is present. */

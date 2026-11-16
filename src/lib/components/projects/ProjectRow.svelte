@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { trackEvent } from "$lib/analytics";
   import LinkArrow from "$lib/components/links/LinkArrow.svelte";
   import type { Project } from "$lib/server/content/projects";
 
@@ -10,6 +11,10 @@
   let { project }: Props = $props();
 
   let imageFailed = $state(false);
+
+  function trackProjectLink(kind: "live" | "source"): void {
+    trackEvent({ name: "project-link", data: { project: project.title, kind } });
+  }
 </script>
 
 <article class="row">
@@ -27,12 +32,14 @@
       <ul class="links label">
         {#if project.liveURL}
           <li>
-            <a href={project.liveURL} rel="external">{project.liveLabel}<span class="visually-hidden"> for {project.title}</span><LinkArrow kind="external" /></a>
+            <a href={project.liveURL} rel="external" onclick={() => trackProjectLink("live")}
+              >{project.liveLabel}<span class="visually-hidden"> for {project.title}</span><LinkArrow kind="external" /></a
+            >
           </li>
         {/if}
         {#if project.sourceURL}
           <li>
-            <a href={project.sourceURL} rel="external">Source<span class="visually-hidden"> for {project.title}</span><LinkArrow kind="external" /></a>
+            <a href={project.sourceURL} rel="external" onclick={() => trackProjectLink("source")}>Source<span class="visually-hidden"> for {project.title}</span><LinkArrow kind="external" /></a>
           </li>
         {/if}
       </ul>

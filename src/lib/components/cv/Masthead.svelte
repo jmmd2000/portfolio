@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackEvent } from "$lib/analytics";
   import { fitText } from "$lib/attachments/fitText";
   import { linkText } from "$lib/components/contact/linkText";
   import type { Profile } from "$lib/server/content/profile";
@@ -13,6 +14,10 @@
   let { profile, socials }: Props = $props();
 
   const words = $derived(profile.name.split(" ").filter(word => word !== ""));
+
+  function trackContactLink(social: Social): void {
+    trackEvent({ name: "contact-link", data: { link: social.name, place: "cv" } });
+  }
 </script>
 
 <header class="masthead">
@@ -25,7 +30,7 @@
     <ul class="contact">
       <li>{profile.location}</li>
       {#each socials as social (social.id)}
-        <li><a href={social.url} rel="external">{linkText(social.url)}</a></li>
+        <li><a href={social.url} rel="external" onclick={() => trackContactLink(social)}>{linkText(social.url)}</a></li>
       {/each}
       <li class="site">{linkText(siteURL)}</li>
     </ul>
