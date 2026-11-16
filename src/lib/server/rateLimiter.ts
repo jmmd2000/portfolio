@@ -1,5 +1,5 @@
 interface RateLimiterOptions {
-  /** How many attempts a key can record inside one window. */
+  /** How many attempts a key can make inside one window. */
   maxAttempts: number;
   /** How long an attempt counts against its key, in milliseconds. */
   windowMs: number;
@@ -8,10 +8,12 @@ interface RateLimiterOptions {
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMs: number };
 
 export interface RateLimiter {
-  /** Whether the key may make another attempt now. Checking never uses up an attempt. */
-  check(key: string): RateLimitResult;
-  /** Counts one attempt against the key. It never refuses anything, so call `check` first. */
-  record(key: string): void;
+  /**
+   * Checks the key and, if it is under the limit, counts this attempt against it in the same step. Call it before
+   * anything is awaited, so that requests sent at the same time can't all pass before any of them is counted.
+   * A refused attempt is not counted.
+   */
+  attempt(key: string): RateLimitResult;
   trackedKeyCount(): number;
 }
 
@@ -43,19 +45,18 @@ export function createRateLimiter({ maxAttempts, windowMs }: RateLimiterOptions)
   }
 
   return {
-    check(key) {
-      const now = Date.now();
-      const attemptTimes = recentAttemptTimes(key, now);
-      if (attemptTimes.length < maxAttempts) return { allowed: true };
-
-      const oldestAttemptTime = attemptTimes[0];
-      return { allowed: false, retryAfterMs: oldestAttemptTime + windowMs - now };
-    },
-
-    record(key) {
+    attempt(key) {
       const now = Date.now();
       clearExpiredKeys(now);
-      attemptTimesByKey.set(key, [...recentAttemptTimes(key, now), now]);
+
+      const attemptTimes = recentAttemptTimes(key, now);
+      if (attemptTimes.length >= maxAttempts) {
+        const oldestAttemptTime = attemptTimes[0];
+        return { allowed: false, retryAfterMs: oldestAttemptTime + windowMs - now };
+      }
+
+      attemptTimesByKey.set(key, [...attemptTimes, now]);
+      return { allowed: true };
     },
 
     trackedKeyCount() {

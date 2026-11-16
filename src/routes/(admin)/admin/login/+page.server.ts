@@ -10,7 +10,7 @@ const loginSchema = z.object({ email: z.email(), password: z.string().min(1) });
 export const actions: Actions = {
   default: async ({ request, getClientAddress }) => {
     const clientAddress = getClientAddress();
-    const limit = loginLimiter.check(clientAddress);
+    const limit = loginLimiter.attempt(clientAddress);
     if (!limit.allowed) {
       const minutes = Math.ceil(limit.retryAfterMs / 60_000);
       return fail(429, { email: "", message: `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` });
@@ -20,7 +20,6 @@ export const actions: Actions = {
     const email = typeof formData.email === "string" ? formData.email : "";
     const login = loginSchema.safeParse(formData);
     if (!login.success) {
-      loginLimiter.record(clientAddress);
       return fail(400, { email, message: "Wrong email or password." });
     }
 
@@ -28,7 +27,6 @@ export const actions: Actions = {
       await auth.api.signInEmail({ body: login.data, headers: request.headers });
     } catch (error) {
       if (!(error instanceof APIError)) throw error;
-      loginLimiter.record(clientAddress);
       return fail(400, { email, message: "Wrong email or password." });
     }
 

@@ -11,8 +11,6 @@ export default defineConfig({
   globalSetup: "./e2e/globalSetup.ts",
   use: {
     baseURL: `http://localhost:${port}`,
-    // Production reads the client IP from this header (see ADDRESS_HEADER below), so every test sends one
-    extraHTTPHeaders: { "x-forwarded-for": "127.0.0.1" },
   },
   webServer: {
     command: "pnpm build && node build",
