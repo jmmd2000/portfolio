@@ -17,7 +17,9 @@ async function loadPlum(): Promise<PlumState | null> {
   }
 }
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+  requireAdmin(locals);
+
   const [settings, plum] = await Promise.all([getLiveSettings(), loadPlum()]);
   return { settings, plum };
 };
