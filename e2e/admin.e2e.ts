@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { z } from "zod";
 import { adminEmail, adminPassword, createAdmin, logIn } from "./adminSession";
 import { expect, test } from "./fixtures";
 
@@ -51,6 +52,26 @@ test("after 5 failed logins, even the right password is refused", async ({ page 
 
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL("/admin/login");
+});
+
+test("sign-in attempts sent at the same time are limited the same as ones sent one by one", async ({ request, baseURL }) => {
+  /**
+   * Posts to the login action the way the enhanced form does, and returns the status the action answered with.
+   * The origin header gets the request past SvelteKit's cross-site check
+   */
+  async function signIn(password: string): Promise<number> {
+    const response = await request.post("/admin/login", {
+      headers: { origin: baseURL ?? "", "x-sveltekit-action": "true", accept: "application/json" },
+      form: { email: adminEmail, password },
+    });
+    const result: unknown = await response.json();
+    return z.object({ status: z.number() }).parse(result).status;
+  }
+
+  const statuses = await Promise.all(Array.from({ length: 10 }, () => signIn("wrong-password")));
+  expect(statuses.filter(status => status === 429)).toHaveLength(5);
+
+  expect(await signIn(adminPassword)).toBe(429);
 });
 
 async function changePassword(page: Page, currentPassword: string, newPassword: string): Promise<void> {
