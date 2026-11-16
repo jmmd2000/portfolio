@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackEvent } from "$lib/analytics";
   import { linkText } from "$lib/components/contact/linkText";
   import type { Social } from "$lib/server/content/socials";
 
@@ -12,17 +13,22 @@
 
   let emailSocial = $derived(socials.find(social => social.url.startsWith("mailto:")));
   let otherSocials = $derived(socials.filter(social => social !== emailSocial));
+
+  function trackContactLink(social: Social): void {
+    trackEvent({ name: "contact-link", data: { link: social.name, place: "footer" } });
+  }
 </script>
 
 <footer>
   <div class="row">
     <div class="links">
       {#if emailSocial}
-        <a class="email label" href={emailSocial.url} rel="external">{linkText(emailSocial.url)}</a>
+        {@const email = emailSocial}
+        <a class="email label" href={email.url} rel="external" onclick={() => trackContactLink(email)}>{linkText(email.url)}</a>
       {/if}
       <ul class="socials label">
         {#each otherSocials as social (social.id)}
-          <li><a href={social.url} rel="external">{social.name}</a></li>
+          <li><a href={social.url} rel="external" onclick={() => trackContactLink(social)}>{social.name}</a></li>
         {/each}
       </ul>
     </div>

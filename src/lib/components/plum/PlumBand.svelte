@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { trackEvent } from "$lib/analytics";
   import { isHungry, moodLine, restingSprite } from "$lib/plum/plumMood";
   import { plumActions, type PlumAction, type PlumStats } from "$lib/plum/plumRules";
   import { actionResultSchema, plumStateSchema, type ActionOutcome, type CooldownsLeft, type PlumState } from "$lib/schemas/plumState";
@@ -240,6 +241,7 @@
       const before = latest;
       remember(result);
       showOutcome(action, result.outcome, before, result);
+      if (result.outcome === "done" || result.outcome === "woke") trackEvent({ name: "plum-action", data: { action } });
     } catch {
       say(unreachableMessage);
     } finally {
@@ -307,6 +309,7 @@
    */
   async function togglePhoto(): Promise<void> {
     if (swappingPhoto) return;
+    if (!showingPhoto) trackEvent({ name: "plum-photo", data: {} });
     if (reducedMotion || !shutter) {
       showingPhoto = !showingPhoto;
       return;
@@ -351,6 +354,7 @@
 
     outFromX = penX();
     out = true;
+    trackEvent({ name: "plum-action", data: { action: "out" } });
   }
 
   /** Wakes her on the server. Returns false and says so if that fails, so she stays in */
