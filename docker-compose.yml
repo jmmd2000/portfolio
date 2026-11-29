@@ -8,6 +8,11 @@ services:
   db:
     image: postgres:18
     restart: always
+    labels:
+      bur.enable: "true"
+      bur.app: portfolio-production
+      bur.user: portfolio
+      bur.databases: portfolio
     environment:
       POSTGRES_USER: portfolio
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
