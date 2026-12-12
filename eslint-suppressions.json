@@ -1,0 +1,22 @@
+{
+  "src/lib/components/plum/PlumBand.svelte": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "src/lib/components/plum/plumChase.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/lib/server/markdown/highlightCode.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/routes/(editor)/admin/articles/[id]/+page.svelte": {
+    "max-lines": {
+      "count": 1
+    }
+  }
+}
