@@ -12,7 +12,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 
   try {
     return json(await listImages());
-  } catch {
+  } catch (cause) {
+    console.error("Listing the images failed:", cause);
     error(502, storageFailedMessage);
   }
 };
@@ -33,7 +34,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   try {
     const image = await uploadImage(uploadName(file.name, type.extension, randomSuffix()), bytes, type.contentType);
     return json(image, { status: 201 });
-  } catch {
+  } catch (cause) {
+    console.error("Uploading an image failed:", cause);
     error(502, storageFailedMessage);
   }
 };
