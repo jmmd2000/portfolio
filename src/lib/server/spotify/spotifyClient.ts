@@ -1,6 +1,5 @@
-import { z } from "zod";
 import { coverRequestMilliseconds, maxCoverResults, type CoverResult } from "$lib/server/covers/coverResult";
-import { reportServerError } from "$lib/server/errorReporting";
+import { createAccessToken, type AccessToken } from "./accessToken";
 import { parseAlbum, parseAlbums, type SpotifyAlbum } from "./albums";
 import { parseNowPlaying, type NowPlaying } from "./nowPlaying";
 
@@ -24,21 +23,7 @@ export interface SpotifyClient {
 }
 
 const answerLifetimeMilliseconds = 30_000;
-const tokenMarginMilliseconds = 60_000;
 const timeoutMilliseconds = 1_500;
-/** What Spotify answers when the refresh token or the app's own credentials no longer work. Trying again doesn't fix these */
-const refusedStatuses = [400, 401, 403];
-
-const tokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  expires_in: z.number().positive(),
-  refresh_token: z.string().min(1).optional(),
-});
-
-interface AccessToken {
-  value: string;
-  expiresAt: number;
-}
 
 interface CachedAnswer {
   answer: Promise<NowPlaying | null>;
@@ -46,59 +31,36 @@ interface CachedAnswer {
 }
 
 /**
- * A Spotify client for the signed-in account's currently playing track, and for looking up albums. It keeps the access token until a minute
- * before it expires, and it keeps each answer for 30 seconds, failures included, so a slow or failing Spotify holds
- * up at most one page load every 30 seconds. Each answer takes at most 1.5 seconds. A refused token refresh is reported
- * to GlitchTip once, until a refresh works again.
+ * A Spotify client for the signed-in account's currently playing track, and for looking up albums. Only the playing
+ * track uses the account's sign-in. Albums use a token for the app itself, so they still load when the sign-in has
+ * expired. It keeps each now playing answer for 30 seconds, failures included, so a slow or failing Spotify holds up
+ * at most one page load every 30 seconds. Each answer takes at most 1.5 seconds.
  */
 export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClient {
+  const { clientID, clientSecret, refreshToken } = options;
   const fetchFunction = options.fetch ?? fetch;
   const accountsURL = options.accountsURL ?? "https://accounts.spotify.com";
   const apiURL = options.apiURL ?? "https://api.spotify.com";
-  const credentials = Buffer.from(`${options.clientID}:${options.clientSecret}`).toString("base64");
 
-  let refreshToken = options.refreshToken;
-  let accessToken: AccessToken | null = null;
+  const tokenOptions = { clientID, clientSecret, accountsURL, fetch: fetchFunction };
+  const signInToken = createAccessToken({ ...tokenOptions, grant: { grant_type: "refresh_token", refresh_token: refreshToken }, job: "spotify-token" });
+  const appToken = createAccessToken({ ...tokenOptions, grant: { grant_type: "client_credentials" }, job: "spotify-app-token" });
+
   let cachedAnswer: CachedAnswer | null = null;
-  let refusalReported = false;
 
-  async function getAccessToken(signal: AbortSignal): Promise<string> {
-    if (accessToken && Date.now() < accessToken.expiresAt - tokenMarginMilliseconds) return accessToken.value;
-
-    const response = await fetchFunction(`${accountsURL}/api/token`, {
-      method: "POST",
-      headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
-      signal,
-    });
-    if (!response.ok) {
-      const error = new Error(`Spotify refused to refresh the access token (${response.status})`);
-      if (refusedStatuses.includes(response.status) && !refusalReported) {
-        refusalReported = true;
-        reportServerError(error, { job: "spotify-token" });
-      }
-      throw error;
+  /** Asks Spotify's API for a path, and drops the access token when Spotify rejects it */
+  async function askAPI(path: string, token: AccessToken, signal: AbortSignal): Promise<Response> {
+    const response = await fetchFunction(`${apiURL}${path}`, { headers: { Authorization: `Bearer ${await token.get(signal)}` }, signal });
+    if (response.status === 401) {
+      token.drop();
+      throw new Error("Spotify rejected the access token");
     }
-
-    const tokens = tokenResponseSchema.parse(await response.json());
-    accessToken = { value: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
-    refusalReported = false;
-    // Spotify can hand out a new refresh token, and the old one may then stop working
-    if (tokens.refresh_token) refreshToken = tokens.refresh_token;
-
-    return accessToken.value;
+    return response;
   }
 
-  async function askSpotify(): Promise<NowPlaying | null> {
-    const signal = AbortSignal.timeout(timeoutMilliseconds);
+  async function askWhatsPlaying(): Promise<NowPlaying | null> {
     try {
-      const token = await getAccessToken(signal);
-      const response = await fetchFunction(`${apiURL}/v1/me/player/currently-playing`, { headers: { Authorization: `Bearer ${token}` }, signal });
-
-      if (response.status === 401) {
-        accessToken = null;
-        throw new Error("Spotify rejected the access token");
-      }
+      const response = await askAPI("/v1/me/player/currently-playing", signInToken, AbortSignal.timeout(timeoutMilliseconds));
       if (response.status === 204) return null;
       if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
 
@@ -115,34 +77,20 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
       if (cachedAnswer && now - cachedAnswer.askedAt < answerLifetimeMilliseconds) return cachedAnswer.answer;
 
       // The answer is cached while Spotify is still being asked, so visitors arriving together share one request
-      cachedAnswer = { answer: askSpotify(), askedAt: now };
+      cachedAnswer = { answer: askWhatsPlaying(), askedAt: now };
       return cachedAnswer.answer;
     },
 
     async searchAlbums(query) {
-      const signal = AbortSignal.timeout(coverRequestMilliseconds);
-      const token = await getAccessToken(signal);
       const parameters = new URLSearchParams({ q: query, type: "album", limit: String(maxCoverResults) });
-      const response = await fetchFunction(`${apiURL}/v1/search?${parameters}`, { headers: { Authorization: `Bearer ${token}` }, signal });
-
-      if (response.status === 401) {
-        accessToken = null;
-        throw new Error("Spotify rejected the access token");
-      }
+      const response = await askAPI(`/v1/search?${parameters}`, appToken, AbortSignal.timeout(coverRequestMilliseconds));
       if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
 
       return parseAlbums(await response.json());
     },
 
     async getAlbum(id) {
-      const signal = AbortSignal.timeout(timeoutMilliseconds);
-      const token = await getAccessToken(signal);
-      const response = await fetchFunction(`${apiURL}/v1/albums/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, signal });
-
-      if (response.status === 401) {
-        accessToken = null;
-        throw new Error("Spotify rejected the access token");
-      }
+      const response = await askAPI(`/v1/albums/${encodeURIComponent(id)}`, appToken, AbortSignal.timeout(timeoutMilliseconds));
       // Spotify answers 400 for a well-formed ID it can't decode, such as one that's too large, and 404 for one it doesn't know
       if (response.status === 400 || response.status === 404) return null;
       if (!response.ok) throw new Error(`Spotify answered ${response.status}`);

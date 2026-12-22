@@ -33,7 +33,7 @@ interface FakeSpotify {
   /** What the next currently-playing requests get */
   playingResponse: () => Response;
   /** What the next token requests get */
-  tokenResponse: () => Response;
+  tokenResponse: (request: URLSearchParams) => Response;
 }
 
 function fakeSpotify(): FakeSpotify {
@@ -51,8 +51,9 @@ function fakeSpotify(): FakeSpotify {
     fetch: async (input, init) => {
       const url = String(input);
       if (url.endsWith("/api/token")) {
-        spotify.tokenRequests.push(new URLSearchParams(String(init?.body)));
-        return spotify.tokenResponse();
+        const request = new URLSearchParams(String(init?.body));
+        spotify.tokenRequests.push(request);
+        return spotify.tokenResponse(request);
       }
       if (url.includes("/v1/albums/")) {
         spotify.albumRequests.push(url);
@@ -214,6 +215,16 @@ describe("getAlbum", () => {
     spotify.albumResponse = () => new Response("Too many requests", { status: 429 });
 
     await expect(clientFor(spotify).getAlbum("7EJ0OT5ZqybXxcYRa6mccM")).rejects.toThrow("Spotify answered 429");
+  });
+
+  it("works when the account's sign-in is refused", async () => {
+    const spotify = fakeSpotify();
+    spotify.tokenResponse = request =>
+      request.get("grant_type") === "refresh_token" ? Response.json({ error: "invalid_grant" }, { status: 400 }) : Response.json({ access_token: "app", expires_in: 3600 });
+    const client = clientFor(spotify);
+
+    expect(await client.getNowPlaying()).toBeNull();
+    expect((await client.getAlbum("7EJ0OT5ZqybXxcYRa6mccM"))?.name).toBe("For Emma, Forever Ago");
   });
 
   it("drops an access token that Spotify rejects", async () => {
