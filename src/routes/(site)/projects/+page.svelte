@@ -9,23 +9,30 @@
 
 <PageHead title="Projects" description="Things James Doyle has built, from a music review site to a falling sand simulation." />
 
-<PageHeader title="Projects" lead="Things I've built in my own time." />
+<PageHeader title="Projects" />
 
 <div class="projects">
-  <ol class="project-list">
-    {#each data.projects as project, index (project.id)}
-      <li><ProjectDetail {project} headingLevel="h2" imageLoading={index === 0 ? "eager" : "lazy"} /></li>
-    {/each}
-  </ol>
+  {#if data.projects.length > 0}
+    <ol>
+      {#each data.projects as project, index (project.id)}
+        <li><ProjectDetail {project} headingLevel="h2" imageLoading={index === 0 ? "eager" : "lazy"} /></li>
+      {/each}
+    </ol>
+  {:else}
+    <p class="empty">Nothing here yet.</p>
+  {/if}
 </div>
 
 <style>
   .projects {
-    padding: var(--space-3) var(--page-padding) var(--space-5);
-    border-bottom: var(--rule-section);
+    padding: var(--space-1) var(--page-padding);
   }
 
-  .project-list {
+  .empty {
+    padding-block: var(--space-4);
+  }
+
+  ol {
     margin: 0;
     padding: 0;
     list-style: none;

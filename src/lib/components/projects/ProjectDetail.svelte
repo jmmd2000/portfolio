@@ -3,8 +3,6 @@
 
   /** Only the fields the project shows, so the admin preview can pass what's typed before it's saved */
   export type ProjectDetailFields = Pick<Project, "id" | "title" | "description" | "imageURL" | "liveURL" | "liveLabel" | "sourceURL" | "stack" | "year" | "highlights">;
-
-  const stackList = new Intl.ListFormat("en-GB", { type: "conjunction" });
 </script>
 
 <script lang="ts">
@@ -19,6 +17,9 @@
 
   let { project, headingLevel, imageLoading = "lazy" }: Props = $props();
 
+  /** The year and what it's built with, such as "2025 · Rust, TypeScript". Empty when it has neither */
+  const details = $derived([project.year, project.stack.join(", ")].filter(Boolean).join(" · "));
+
   function trackProjectLink(kind: "live" | "source"): void {
     trackEvent({ name: "project-link", data: { project: project.title, kind } });
   }
@@ -28,6 +29,7 @@
 </script>
 
 <article class="project" id="project-{project.id}">
+  <svelte:element this={headingLevel} class="name item-name">{project.title}</svelte:element>
   <span class="shot">
     {#if failedImageURL === project.imageURL}
       <span class="fallback" aria-hidden="true">{project.title}</span>
@@ -35,11 +37,7 @@
       <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (failedImageURL = project.imageURL)} />
     {/if}
   </span>
-  <div>
-    {#if project.year !== null}
-      <p class="small">{project.year}</p>
-    {/if}
-    <svelte:element this={headingLevel} class="name">{project.title}</svelte:element>
+  <div class="text">
     <p class="description">{project.description}</p>
     {#if project.highlights.length > 0}
       <ul class="highlights">
@@ -48,8 +46,8 @@
         {/each}
       </ul>
     {/if}
-    {#if project.stack.length > 0}
-      <p class="small stack">Built with {stackList.format(project.stack)}</p>
+    {#if details}
+      <p class="details">{details}</p>
     {/if}
     {#if project.liveURL || project.sourceURL}
       <ul class="links label">
@@ -73,18 +71,26 @@
 <style>
   .project {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: var(--space-4);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
     align-items: start;
     padding-block: var(--space-4);
     scroll-margin-top: var(--space-3);
   }
 
+  .name {
+    grid-column: 1 / -1;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  /* A border and not an outline, so the picture's edge lines up with the text */
   .shot {
     display: grid;
     overflow: hidden;
     aspect-ratio: 16 / 10;
-    outline: var(--rule-row);
+    border: var(--rule-row);
     transition:
       transform 250ms var(--ease-out),
       box-shadow 250ms var(--ease-out);
@@ -107,64 +113,45 @@
     font-family: var(--font-display);
     font-size: var(--type-large);
     font-weight: 900;
+    line-height: 1;
     text-align: center;
     text-transform: uppercase;
     overflow-wrap: anywhere;
   }
 
-  .small {
+  .text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    max-width: 40rem;
+    overflow-wrap: anywhere;
+  }
+
+  .description {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .highlights {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .details {
     color: var(--muted);
     font-size: var(--type-small);
     font-weight: 600;
   }
 
-  .name {
-    margin-top: var(--space-1);
-    font-size: var(--type-large);
-    font-weight: 900;
-    overflow-wrap: anywhere;
-  }
-
-  .description {
-    max-width: 40ch;
-    margin-top: var(--space-2);
-  }
-
-  .highlights {
-    max-width: 60ch;
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      position: relative;
-      padding-left: 1.25em;
-
-      &::before {
-        content: "";
-        position: absolute;
-        top: 0.6em;
-        left: 0;
-        width: 0.45em;
-        height: 0.45em;
-        background: var(--red);
-      }
-    }
-
-    li + li {
-      margin-top: var(--space-1);
-    }
-  }
-
-  .stack {
-    margin-top: var(--space-2);
-  }
-
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    margin: var(--space-3) 0 0;
+    gap: 0 var(--space-3);
+    margin: 0;
     padding: 0;
     list-style: none;
 
@@ -187,10 +174,11 @@
     }
   }
 
-  @media (max-width: 47.5rem) {
+  @media (max-width: 60rem) {
     .project {
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-3);
+      gap: var(--space-2);
+      padding-block: var(--space-3) var(--space-4);
     }
   }
 </style>
