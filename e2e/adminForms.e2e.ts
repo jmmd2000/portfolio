@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { itemForm, openAdminPage, openItem } from "./adminItems";
+import { itemForm, openAdminPage, openItem, typeItIn } from "./adminItems";
 import { createAdmin, logIn } from "./adminSession";
 import { expect, test } from "./fixtures";
 
@@ -149,12 +149,13 @@ test("choosing another item during a save stores the first item's text and leave
 
 test("an item deleted in another tab keeps its unsaved text, and saving adds it again", async ({ page, context }) => {
   await openAdminPage(page, "/admin/currently");
-  const row = await openItem(page, "Watching Breaking Bad", "Watching");
+  await openItem(page, "Watching Breaking Bad");
+  const row = await typeItIn(page, "Watching");
   await row.getByLabel("Title").fill("Better Call Saul");
 
   const otherTab = await context.newPage();
   await openAdminPage(otherTab, "/admin/currently");
-  const otherRow = await openItem(otherTab, "Watching Breaking Bad", "Watching");
+  const otherRow = await openItem(otherTab, "Watching Breaking Bad", "Watching row");
   await otherRow.getByLabel("Delete Breaking Bad").first().click();
   await otherRow.getByRole("button", { name: "Yes, delete Breaking Bad" }).click();
   await expect(otherTab.getByRole("link", { name: "Breaking Bad" })).toHaveCount(0);
@@ -216,7 +217,8 @@ test("a missing logo is reported on the button that chooses one", async ({ page 
 
 test("a move and a delete keep unsaved text, and focus in the list", async ({ page }) => {
   await openAdminPage(page, "/admin/currently");
-  const reading = await openItem(page, "Reading To Kill a Mockingbird", "Reading");
+  await openItem(page, "Reading To Kill a Mockingbird");
+  const reading = await typeItIn(page, "Reading");
   await reading.getByLabel("Title").fill("Not saved yet");
 
   // The open row itself moves
@@ -234,11 +236,12 @@ test("a move and a delete keep unsaved text, and focus in the list", async ({ pa
   await expect(up).toBeEnabled();
   await expect(down).toBeFocused();
 
-  const watching = await openItem(page, "Watching Breaking Bad", "Watching");
+  const watching = await openItem(page, "Watching Breaking Bad", "Watching row");
   await watching.getByLabel("Delete Breaking Bad").first().click();
   await watching.getByRole("button", { name: "Yes, delete Breaking Bad" }).click();
   await expect(page.getByRole("link", { name: "Breaking Bad" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Reading To Kill a Mockingbird" })).toBeFocused();
+  await typeItIn(page, "Reading");
   await expect(reading.getByLabel("Title")).toHaveValue("Not saved yet");
 });
 

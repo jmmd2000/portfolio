@@ -4,7 +4,6 @@
   only shown when the browser runs no scripts, so it can be typed there.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import Button from "$lib/components/form/Button.svelte";
   import Field from "$lib/components/form/Field.svelte";
   import ImagePicker from "./ImagePicker.svelte";
@@ -19,11 +18,9 @@
     optional?: boolean;
     /** Leaves out the picture, for a form that shows it somewhere else */
     hidePicture?: boolean;
-    /** More ways to find a picture. It gets the function that fills the field */
-    tools?: Snippet<[fill: (url: string) => void]>;
   }
 
-  let { noun, name, value = $bindable(""), error, optional = false, hidePicture = false, tools }: Props = $props();
+  let { noun, name, value = $bindable(""), error, optional = false, hidePicture = false }: Props = $props();
 
   const id = $props.id();
   const errorID = `${id}-error`;
@@ -52,7 +49,6 @@
     {/if}
     <div class="tools">
       <ImagePicker label="{value ? 'Change' : 'Choose'} {noun}" describedBy={error ? errorID : undefined} onpick={fill} />
-      {@render tools?.(fill)}
       {#if optional && value}<Button aria-label="Remove {noun}" onclick={() => fill("")}>Remove</Button>{/if}
     </div>
   </div>

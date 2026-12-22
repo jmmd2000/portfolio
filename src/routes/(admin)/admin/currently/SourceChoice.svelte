@@ -1,6 +1,6 @@
 <script lang="ts">
   import { coverSources } from "$lib/schemas/coverSearch";
-  import { sourceNames } from "./rowSource";
+  import { sourceTexts } from "./rowSource";
 
   interface Props {
     legend: string;
@@ -17,8 +17,8 @@
   <div class="choices">
     {#each coverSources as source (source)}
       <label>
-        <input class="visually-hidden" type="radio" name="source" value={source} bind:group={value} {onchange} />
-        {sourceNames[source]}
+        <input type="radio" name="source" value={source} bind:group={value} {onchange} />
+        {sourceTexts[source].name}
       </label>
     {/each}
   </div>
@@ -44,6 +44,15 @@
     flex-wrap: wrap;
     /* The borders of neighbours overlap, so the line between them is as thick as the rest */
     padding: 0 0 2px 2px;
+  }
+
+  /* Over the whole of its label and see-through, so touch and a screen reader find it where the label is */
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
   }
 
   label {

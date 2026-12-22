@@ -1,10 +1,22 @@
 import type { CoverSource } from "$lib/schemas/coverSearch";
 
-/** The services a row can search, with the name each one goes by in the admin */
-export const sourceNames: Record<CoverSource, string> = { album: "Spotify", game: "Steam", show: "TV shows", book: "Books" };
+interface SourceText {
+  /** What the choice of searches calls it */
+  name: string;
+  /** The search box's own text */
+  placeholder: string;
+  /** Who answers the search */
+  service: string;
+  /** The label a new row gets */
+  label: string;
+}
 
-/** The label a new row gets from what it searches */
-export const sourceLabels: Record<CoverSource, string> = { album: "Listening", game: "Playing", show: "Watching", book: "Reading" };
+export const sourceTexts: Record<CoverSource, SourceText> = {
+  album: { name: "Spotify", placeholder: "Search Spotify", service: "Spotify", label: "Listening" },
+  game: { name: "Steam", placeholder: "Search Steam", service: "Steam", label: "Playing" },
+  show: { name: "TV shows", placeholder: "Search TV shows", service: "TVmaze", label: "Watching" },
+  book: { name: "Books", placeholder: "Search books", service: "Open Library", label: "Reading" },
+};
 
 const sourcesByLabel = new Map<string, CoverSource>([
   ["listening", "album"],

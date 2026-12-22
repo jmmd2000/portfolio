@@ -4,9 +4,8 @@ import { createAdmin, logIn } from "./adminSession";
 import { expect, test } from "./fixtures";
 
 async function hideRow(page: Page, label: string): Promise<void> {
-  const row = await openItem(page, label, label);
+  const row = await openItem(page, label, `${label} row`);
   await row.getByLabel("Shown on Home").uncheck();
-  await row.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("link", { name: `${label}, hidden` })).toBeVisible();
 }
 
