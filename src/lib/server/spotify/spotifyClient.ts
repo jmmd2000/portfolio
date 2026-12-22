@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { coverRequestMilliseconds, maxCoverResults, type CoverResult } from "$lib/server/covers/coverResult";
+import { reportServerError } from "$lib/server/errorReporting";
 import { parseAlbum, parseAlbums, type SpotifyAlbum } from "./albums";
 import { parseNowPlaying, type NowPlaying } from "./nowPlaying";
 
@@ -25,6 +26,8 @@ export interface SpotifyClient {
 const answerLifetimeMilliseconds = 30_000;
 const tokenMarginMilliseconds = 60_000;
 const timeoutMilliseconds = 1_500;
+/** What Spotify answers when the refresh token or the app's own credentials no longer work. Trying again doesn't fix these */
+const refusedStatuses = [400, 401, 403];
 
 const tokenResponseSchema = z.object({
   access_token: z.string().min(1),
@@ -45,7 +48,8 @@ interface CachedAnswer {
 /**
  * A Spotify client for the signed-in account's currently playing track, and for looking up albums. It keeps the access token until a minute
  * before it expires, and it keeps each answer for 30 seconds, failures included, so a slow or failing Spotify holds
- * up at most one page load every 30 seconds. Each answer takes at most 1.5 seconds.
+ * up at most one page load every 30 seconds. Each answer takes at most 1.5 seconds. A refused token refresh is reported
+ * to GlitchTip once, until a refresh works again.
  */
 export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClient {
   const fetchFunction = options.fetch ?? fetch;
@@ -56,6 +60,7 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
   let refreshToken = options.refreshToken;
   let accessToken: AccessToken | null = null;
   let cachedAnswer: CachedAnswer | null = null;
+  let refusalReported = false;
 
   async function getAccessToken(signal: AbortSignal): Promise<string> {
     if (accessToken && Date.now() < accessToken.expiresAt - tokenMarginMilliseconds) return accessToken.value;
@@ -66,10 +71,18 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
       body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
       signal,
     });
-    if (!response.ok) throw new Error(`Spotify refused to refresh the access token (${response.status})`);
+    if (!response.ok) {
+      const error = new Error(`Spotify refused to refresh the access token (${response.status})`);
+      if (refusedStatuses.includes(response.status) && !refusalReported) {
+        refusalReported = true;
+        reportServerError(error, { job: "spotify-token" });
+      }
+      throw error;
+    }
 
     const tokens = tokenResponseSchema.parse(await response.json());
     accessToken = { value: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
+    refusalReported = false;
     // Spotify can hand out a new refresh token, and the old one may then stop working
     if (tokens.refresh_token) refreshToken = tokens.refresh_token;
 
