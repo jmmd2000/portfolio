@@ -183,6 +183,11 @@
         color: var(--band-ink);
         text-decoration: none;
 
+        /* The larger margin of two neighbours wins, so the first card gives its own up */
+        &:has(+ .album-card) {
+          margin-bottom: 0;
+        }
+
         & + .album-card {
           margin-top: var(--space-2);
         }
@@ -253,6 +258,24 @@
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
             center / contain no-repeat;
           transition: transform 250ms var(--ease-out);
+        }
+      }
+
+      .song-card {
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
+        gap: var(--space-2);
+        padding: 0.75rem var(--space-2);
+
+        & + .song-card {
+          margin-top: var(--space-1);
+        }
+
+        .album-card-name {
+          font-size: 1.375rem;
+        }
+
+        .album-card-listen {
+          margin-top: 0;
         }
       }
 
@@ -497,7 +520,7 @@
   }
 
   @media (max-width: 47.5rem) {
-    .markdown :global(.album-card) {
+    .markdown :global(.album-card:not(.song-card)) {
       grid-template-columns: 5rem minmax(0, 1fr);
       gap: var(--space-2);
     }

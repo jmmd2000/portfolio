@@ -238,7 +238,7 @@ describe("renderMarkdown", () => {
     });
   });
 
-  describe("album cards", () => {
+  describe("song and album cards", () => {
     const id = "7EJ0OT5ZqybXxcYRa6mccM";
     const tag = `<div data-spotify-album="${id}"></div>`;
     const found: SpotifyLookup = {
@@ -355,6 +355,44 @@ describe("renderMarkdown", () => {
         expect(html).toContain('class="album-problem"');
         expect(visibleText(html)).toContain(shownValue);
       });
+    });
+
+    describe("for a song", () => {
+      const songTag = `<div data-spotify-track="${id}"></div>`;
+      const song: SpotifyLookup = {
+        status: "found",
+        item: { name: "Holocene", artists: ["Bon Iver", "S. Carey"], albumName: "Bon Iver, Bon Iver", releaseYear: 2011, coverURL: "https://i.scdn.co/image/300" },
+      };
+
+      it("shows the cover, name, artists, album and one link to the song", async () => {
+        const html = await render(songTag, song);
+
+        expect(html.match(/<a /g)).toHaveLength(1);
+        expect(html).toContain('class="album-card song-card"');
+        expect(html).toContain(`href="https://open.spotify.com/track/${id}"`);
+        expect(html).toContain('src="https://i.scdn.co/image/300"');
+        expect(visibleText(html)).toContain("Holocene");
+        expect(visibleText(html)).toContain("Bon Iver, S. Carey\u00a0· Bon Iver, Bon Iver");
+      });
+
+      it("looks up a song and an album with the same ID separately", async () => {
+        const lookUpSpotifyItems = vi.fn(lookUpWith(song));
+
+        await renderMarkdown(`${tag}\n${songTag}`, { lookUpSpotifyItems });
+
+        expect(lookUpSpotifyItems).toHaveBeenCalledWith([
+          { kind: "album", id },
+          { kind: "track", id },
+        ]);
+      });
+    });
+
+    it.each([
+      ["a song link in an album tag", `<div data-spotify-album="https://open.spotify.com/track/${id}"></div>`],
+      ["an album link in a song tag", `<div data-spotify-track="https://open.spotify.com/album/${id}"></div>`],
+    ])("shows a note for %s in the editor, and nothing on the public page", async (_, markdown) => {
+      expect(await render(markdown, found, true)).toContain('class="album-problem"');
+      expect(await render(markdown)).toBe("");
     });
 
     it("escapes the value in the editor's note", async () => {

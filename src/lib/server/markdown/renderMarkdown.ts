@@ -216,7 +216,7 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
       pre: [{ name: "tabindex", values: ["0"] }],
     },
     allowedClasses: {
-      a: ["heading-link", "album-card", "image-link"],
+      a: ["heading-link", "album-card", "song-card", "image-link"],
       figure: ["code-block", "chart"],
       p: ["album-problem", "chart-problem"],
       span: ["line", "keyword", "comment", "string", "constant", "function", "type", "album-card-cover", "album-card-text", "album-card-name", "album-card-meta", "album-card-listen"],
