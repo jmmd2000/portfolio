@@ -77,7 +77,20 @@
   }
 
   .home {
-    text-decoration: none;
+    text-decoration-color: transparent;
+    transition: text-decoration-color var(--duration-quick) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .home:hover {
+      text-decoration-color: var(--red);
+    }
+  }
+
+  @media (hover: none) {
+    .home {
+      padding-block: var(--space-1);
+    }
   }
 
   main {

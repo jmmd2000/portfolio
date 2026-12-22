@@ -11,11 +11,13 @@
 
   interface Props {
     project: ProjectDetailFields;
+    /** The picture's smaller sizes. Without it the full picture loads */
+    imageSrcset?: string;
     headingLevel: "h2" | "h3";
     imageLoading?: "eager" | "lazy";
   }
 
-  let { project, headingLevel, imageLoading = "lazy" }: Props = $props();
+  let { project, imageSrcset, headingLevel, imageLoading = "lazy" }: Props = $props();
 
   /** The year and what it's built with, such as "2025 · Rust, TypeScript". Empty when it has neither */
   const details = $derived([project.year, project.stack.join(", ")].filter(Boolean).join(" · "));
@@ -34,7 +36,16 @@
     {#if failedImageURL === project.imageURL}
       <span class="fallback" aria-hidden="true">{project.title}</span>
     {:else}
-      <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (failedImageURL = project.imageURL)} />
+      <img
+        src={project.imageURL}
+        srcset={imageSrcset}
+        sizes="(min-width: 60rem) min(64vw, 52rem), 100vw"
+        alt="Screenshot of {project.title}"
+        width="1600"
+        height="1000"
+        loading={imageLoading}
+        onerror={() => (failedImageURL = project.imageURL)}
+      />
     {/if}
   </span>
   <div class="text">

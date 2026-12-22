@@ -6,12 +6,17 @@
 
   interface Props {
     project: Pick<Project, "id" | "title" | "description" | "imageURL" | "liveURL" | "liveLabel" | "sourceURL">;
+    /** The picture's smaller sizes. Without it the full picture loads */
+    imageSrcset?: string;
     /** Large puts the text beside the picture on a wide screen, instead of under it */
     large: boolean;
     imageLoading: "eager" | "lazy";
   }
 
-  let { project, large, imageLoading }: Props = $props();
+  let { project, imageSrcset, large, imageLoading }: Props = $props();
+
+  // How wide the picture shows: two thirds or half of the page's column, or the whole screen when the layout stacks
+  const imageSizes = $derived(large ? "(min-width: 60rem) min(64vw, 52rem), 100vw" : "(min-width: 47.5rem) min(48vw, 39rem), 100vw");
 
   let imageFailed = $state(false);
 
@@ -25,7 +30,7 @@
     {#if imageFailed}
       <span class="fallback" aria-hidden="true">{project.title}</span>
     {:else}
-      <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (imageFailed = true)} />
+      <img src={project.imageURL} srcset={imageSrcset} sizes={imageSizes} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (imageFailed = true)} />
     {/if}
   </span>
   <div>

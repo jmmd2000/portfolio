@@ -11,7 +11,7 @@
   let { data }: PageProps = $props();
 </script>
 
-<PageHead title="CV" description="The CV of James Doyle, a software engineer and Test Lead at Ericsson." />
+<PageHead title="CV" description="The CV of {data.profile.name}, {data.profile.role}." />
 <PersonStructuredData profile={data.profile} socials={data.socials} />
 
 <Masthead profile={data.profile} socials={data.socials} />

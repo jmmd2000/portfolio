@@ -4,6 +4,7 @@ import { getHomeArticles } from "$lib/server/content/articles";
 import { getShownCurrentlyRows } from "$lib/server/content/currently";
 import { getLiveSettings } from "$lib/server/content/liveSettings";
 import { countPublishedProjects, getFeaturedProjects } from "$lib/server/content/projects";
+import { pictureSrcset, smallPictureURL } from "$lib/server/images/smallPictures";
 import { getPlumState } from "$lib/server/plum/actions";
 import { spotify } from "$lib/server/spotify";
 import type { PlumState } from "$lib/schemas/plumState";
@@ -33,5 +34,11 @@ export const load: PageServerLoad = async () => {
   const askSpotify = liveSettings.spotifyShown && currentlyRows.some(isListeningRow);
   const nowPlaying = askSpotify ? await spotify.getNowPlaying() : null;
 
-  return { featuredProjects, projectCount, currentlyRows: withNowPlaying(currentlyRows, nowPlaying), articles: homeArticles.map(toArticleListItem), plum };
+  return {
+    featuredProjects: featuredProjects.map(project => ({ ...project, imageSrcset: pictureSrcset(project.imageURL) })),
+    projectCount,
+    currentlyRows: withNowPlaying(currentlyRows, nowPlaying).map(row => ({ ...row, imageURL: row.imageURL && smallPictureURL(row.imageURL, "cover") })),
+    articles: homeArticles.map(toArticleListItem),
+    plum,
+  };
 };

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import { buildInfo, formatBuiltAt } from "$lib/buildInfo";
   import ThemeToggle from "$lib/components/theme/ThemeToggle.svelte";
@@ -14,8 +14,11 @@
 
   let { currentPath, signedIn, children }: Props = $props();
 
-  // Umami ignores a browser with this set, so the admin's own visits to the public pages don't count
-  onMount(() => {
+  // Umami ignores a browser with this set, so the admin's own visits to the public pages don't count. The login page
+  // shows this layout too, and it stays through the login, so this waits for the sign-in
+  $effect(() => {
+    if (!signedIn) return;
+
     try {
       localStorage.setItem("umami.disabled", "1");
     } catch {
