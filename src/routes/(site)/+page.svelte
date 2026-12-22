@@ -104,4 +104,10 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  @media print {
+    .articles {
+      margin-block: 0;
+    }
+  }
 </style>

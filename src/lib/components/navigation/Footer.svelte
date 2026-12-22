@@ -75,20 +75,20 @@
   .end {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: 1.25rem;
   }
 
   .visitors {
     color: var(--muted);
   }
 
-  /* 44px to tap. The margins hide the empty space around the icon, so it ends on the page edge and the row stays as tall as its text */
+  /* 44px to tap. The margins hide the empty space around the icon, so the icon lines up with the page edge and the row stays as tall as its text */
   .admin {
     display: grid;
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    margin: -0.75rem -0.75rem -0.75rem 0;
+    margin: -0.75rem;
     color: var(--muted);
     transition: color var(--duration-quick) var(--ease-out);
 

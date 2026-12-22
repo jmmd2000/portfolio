@@ -151,4 +151,10 @@
       text-decoration-color: var(--red);
     }
   }
+
+  @media print {
+    .shot {
+      break-inside: avoid;
+    }
+  }
 </style>

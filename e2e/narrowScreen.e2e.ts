@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
+import postgres from "postgres";
 import { createAdmin, logIn } from "./adminSession";
 import { insertArticle } from "./articles";
+import { e2eEnvironment } from "./environment";
 import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 320, height: 640 } });
@@ -60,4 +62,21 @@ test("an article with long names and addresses doesn't scroll sideways at 320px,
     await expect(page.getByText(`The ${longName}`).first()).toBeVisible();
     expect(await sidewaysOverflow(page), path).toBe(0);
   }
+});
+
+test("a long name, project and Currently row don't scroll the home page sideways at 320px", async ({ page }) => {
+  const longName = "aNameWithNoPlaceToBreakThatRunsPastTheEdgeOfAPhone";
+  const client = postgres(e2eEnvironment.DATABASE_URL_TEST_E2E, { max: 1, onnotice: () => {} });
+  try {
+    await client`update profile set name = ${longName}, intro = ${longName}`;
+    await client`update projects set title = ${longName}, description = ${longName}`;
+    await client`update currently set label = ${longName}, title = ${longName}, subtitle = ${longName}, image_url = null`;
+  } finally {
+    await client.end();
+  }
+
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Currently" }).getByRole("listitem")).toHaveCount(4);
+
+  expect(await sidewaysOverflow(page)).toBe(0);
 });
