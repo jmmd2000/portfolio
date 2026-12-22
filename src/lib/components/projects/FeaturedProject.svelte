@@ -108,6 +108,7 @@
     margin: var(--space-1) 0 0;
     padding: 0;
     list-style: none;
+    overflow-wrap: anywhere;
 
     a {
       display: inline-block;
