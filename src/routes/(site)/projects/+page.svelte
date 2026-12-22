@@ -15,7 +15,7 @@
   {#if data.projects.length > 0}
     <ol>
       {#each data.projects as project, index (project.id)}
-        <li><ProjectDetail {project} headingLevel="h2" imageLoading={index === 0 ? "eager" : "lazy"} /></li>
+        <li><ProjectDetail {project} imageSrcset={project.imageSrcset} headingLevel="h2" imageLoading={index === 0 ? "eager" : "lazy"} /></li>
       {/each}
     </ol>
   {:else}

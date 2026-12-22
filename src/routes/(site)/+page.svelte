@@ -22,7 +22,7 @@
     <ol class="projects">
       {#each data.featuredProjects as project, index (project.id)}
         {@const large = index === 0 || data.featuredProjects.length === 2}
-        <li class:large><FeaturedProject {project} {large} imageLoading={index === 0 ? "eager" : "lazy"} /></li>
+        <li class:large><FeaturedProject {project} imageSrcset={project.imageSrcset} {large} imageLoading={index === 0 ? "eager" : "lazy"} /></li>
       {/each}
     </ol>
     <a class="more label" href={resolve("/projects")}>{allProjectsText}</a>
