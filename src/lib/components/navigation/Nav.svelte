@@ -1,5 +1,4 @@
 <script lang="ts">
-  import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
   import { resolve } from "$app/paths";
   import ThemeToggle from "$lib/components/theme/ThemeToggle.svelte";
   import { isCurrentPage, shownNavigationLinks } from "./navigation";
@@ -25,10 +24,7 @@
   {#each pageLinks as link (link.path)}
     <a href={resolve(link.path)} aria-current={ariaCurrent(link.path)}>{link.label}</a>
   {/each}
-  <span class="icons">
-    <ThemeToggle />
-    <a class="admin" href={resolve("/admin")} aria-label="Admin"><LockKeyhole size="1.25rem" strokeWidth={2.25} aria-hidden="true" /></a>
-  </span>
+  <span class="theme"><ThemeToggle /></span>
 </nav>
 
 <style>
@@ -49,27 +45,15 @@
     }
   }
 
-  .icons {
+  /* Pulls the button's empty edge past the page edge, so its icon lines up with the content below */
+  .theme {
     display: inline-flex;
-    gap: var(--space-1);
-  }
-
-  .admin {
-    display: inline-grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    color: var(--red);
-    transition: color var(--duration-quick) var(--ease-out);
+    margin-right: -0.5rem;
   }
 
   @media (hover: hover) {
     a:hover {
       text-decoration-color: var(--red);
-    }
-
-    .admin:hover {
-      color: var(--ink);
     }
   }
 
@@ -78,9 +62,8 @@
       padding-block: var(--space-1);
     }
 
-    .admin {
-      width: 2.75rem;
-      height: 2.75rem;
+    .theme {
+      margin-right: -0.75rem;
     }
   }
 

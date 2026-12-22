@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitText } from "$lib/attachments/fitText";
   import type { Profile } from "$lib/server/content/profile";
 
   interface Props {
@@ -10,63 +11,55 @@
   const words = $derived(profile.name.split(" ").filter(word => word !== ""));
 </script>
 
-<header class="home-header">
+<header class="home-header red-block">
   <!-- Each letter is its own element so it can lift on hover -->
-  <h1 class="name" aria-label={profile.name}>
-    {#each words as word, wordIndex (wordIndex)}{wordIndex > 0 ? " " : ""}<span class="word" aria-hidden="true"
+  <h1 class="fitted-line" aria-label={profile.name} style:--letters={words.join("").length} {@attach fitText(20)}>
+    {#each words as word, wordIndex (wordIndex)}
+      <span class="part" aria-hidden="true" style:--letters={word.length}
         >{#each [...word] as letter, letterIndex (letterIndex)}<span class="letter">{letter}</span>{/each}</span
-      >{/each}
+      >
+    {/each}
   </h1>
   <p class="intro">{profile.intro}</p>
 </header>
 
 <style>
   .home-header {
+    --fitted-line-limit: 20rem;
+
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
-    padding: var(--space-5) var(--page-padding);
+    padding: var(--space-4) var(--page-padding);
     border-bottom: var(--rule-section);
   }
 
-  .name {
-    font-size: clamp(3.5rem, 9vw, 8.5rem);
-    font-weight: 900;
-    line-height: 0.8;
-  }
-
-  .word {
-    white-space: nowrap;
+  h1 {
+    /* The letters are separate elements, which never kern, so fitText has to measure them without kerning too */
+    font-kerning: none;
+    /* Close to the fitted size, so the name barely moves when fitText runs */
+    font-size: min(var(--fitted-line-limit), calc((min(100vw, var(--page-width) + 2 * var(--page-gutter)) - 2 * var(--page-gutter)) / (var(--letters) * 0.49 + 0.22)));
   }
 
   .letter {
     display: inline-block;
-    transition:
-      transform 250ms var(--ease-out),
-      color 250ms var(--ease-out);
+    transition: transform 250ms var(--ease-out);
   }
 
   @media (hover: hover) {
     .letter:hover {
       transform: translateY(-0.06em);
-      color: var(--red);
     }
   }
 
   .intro {
     /* In rem, not ch: ch changes with the font, so the text would wrap again when the web font arrives */
-    max-width: 30rem;
-    font-size: clamp(1.125rem, 1.5vw, 1.375rem);
-    font-weight: 500;
-    line-height: 1.35;
-  }
-
-  /* Side by side, with the intro's last line on the name's baseline, so the two read as one unit */
-  @media (min-width: 60rem) {
-    .home-header {
-      grid-template-columns: auto minmax(0, 30rem);
-      justify-content: space-between;
-      align-items: last baseline;
-      column-gap: var(--space-5);
-    }
+    max-width: 64rem;
+    font-size: clamp(1.375rem, 2.4vw, 2.125rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 </style>

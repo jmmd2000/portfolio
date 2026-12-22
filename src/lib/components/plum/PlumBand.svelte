@@ -452,7 +452,7 @@
   {/each}
 </svelte:head>
 
-<section class="plum" aria-labelledby="plum-heading" bind:this={band}>
+<section class="plum red-block" aria-labelledby="plum-heading" bind:this={band}>
   <h2 class="section-title" id="plum-heading">Plum</h2>
   <h3 class="mood">{out ? outMessages.mood : latest ? moodLine(latest) : "She's asleep"}</h3>
   <div class="pen-block">
@@ -502,26 +502,8 @@
 </section>
 
 <style>
-  /* The band keeps its light colours in dark mode too, so the black cat shows */
   .plum {
-    --ink: oklch(0.16 0.01 40);
-    --paper: oklch(0.965 0.004 80);
-    /* A step lighter than the light theme's red, so small ink text on it passes 4.5:1 */
-    --red: oklch(0.61 0.21 32);
-    --rule-row: 2px solid var(--ink);
-
-    padding: var(--space-3) var(--page-padding) var(--space-5);
-    border-bottom: var(--rule-section);
-    background: var(--red);
-    color: var(--ink);
-
-    &:last-of-type {
-      border-bottom: none;
-    }
-
-    :global(:focus-visible) {
-      outline-color: var(--ink);
-    }
+    padding: var(--space-4) var(--page-padding);
   }
 
   .section-title {
@@ -601,7 +583,7 @@
     padding: var(--space-2) 1.25rem 1.25rem;
     border: none;
     border-radius: 0;
-    background: var(--red);
+    background: var(--red-block);
     color: var(--ink);
     font: inherit;
     text-align: left;
@@ -736,7 +718,7 @@
   }
 
   .out:active:not([aria-disabled="true"]) {
-    background: var(--red);
+    background: var(--red-block);
     color: var(--ink);
   }
 
