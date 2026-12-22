@@ -7,6 +7,7 @@ import { parseErrorReportingConfig } from "$lib/errorReportingConfig";
 import { auth } from "$lib/server/auth";
 import { reportServerError, startServerErrorReporting } from "$lib/server/errorReporting";
 import { startPlumDecay } from "$lib/server/plum/plum";
+import { isBodyTooLarge } from "$lib/server/requestBody";
 import { startVisitorCleanup } from "$lib/server/visitors/visits";
 
 const loginPath = "/admin/login";
@@ -44,14 +45,18 @@ async function findAdmin(request: Request): Promise<User | null> {
   return session?.user ?? null;
 }
 
-/** Every admin page and admin API needs a signed-in session. Public pages and the login page don't */
+/** Every admin page and admin API needs a signed-in session. Public pages and the login page don't, so they only take a small body */
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.user = await findAdmin(event.request);
   const path = routePath(event);
 
   if (path === loginPath && event.locals.user) return redirectTo("/admin");
 
-  if (path === loginPath || !isAdminPath(path)) return resolve(event);
+  if (path === loginPath || !isAdminPath(path)) {
+    // The body is never read. Left open, the connection would wait for it and hold up the next request, or a stop
+    if (isBodyTooLarge(event.request)) return new Response("That request is too large", { status: 413, headers: { connection: "close" } });
+    return resolve(event);
+  }
 
   if (event.locals.user) return resolve(event);
 
