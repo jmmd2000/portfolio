@@ -23,15 +23,16 @@
     trackEvent({ name: "project-link", data: { project: project.title, kind } });
   }
 
-  let imageFailed = $state(false);
+  // The address that failed, so a new address in the admin preview gets its own try
+  let failedImageURL = $state<string>();
 </script>
 
 <article class="project" id="project-{project.id}">
   <span class="shot">
-    {#if imageFailed}
+    {#if failedImageURL === project.imageURL}
       <span class="fallback" aria-hidden="true">{project.title}</span>
     {:else}
-      <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (imageFailed = true)} />
+      <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (failedImageURL = project.imageURL)} />
     {/if}
   </span>
   <div>

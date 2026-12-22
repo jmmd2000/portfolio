@@ -17,3 +17,19 @@ test("without JavaScript, a failed save keeps what was typed, including the chec
   await expect(page.getByLabel("Shown on the CV")).toBeChecked();
   await expect(page.getByLabel("Live link", { exact: true })).toHaveValue("https://sandsim.jamesmddoyle.com/");
 });
+
+test("the preview shows a working picture after an address that failed", async ({ page }) => {
+  await createAdmin();
+  await logIn(page);
+  await page.route("https://example.com/broken.png", route => route.abort());
+  await page.goto("/admin/projects");
+  await page.getByRole("link", { name: "SandSim" }).click();
+  await page.waitForURL(/\/admin\/projects\/\d+$/);
+  const picture = page.getByRole("img", { name: "Screenshot of SandSim" });
+
+  await page.getByLabel("Screenshot URL").fill("https://example.com/broken.png");
+  await expect(picture).toHaveCount(0);
+  await page.getByLabel("Screenshot URL").fill("https://example.com/working.png");
+
+  await expect(picture).toHaveAttribute("src", "https://example.com/working.png");
+});
