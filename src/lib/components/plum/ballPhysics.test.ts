@@ -55,14 +55,28 @@ describe("throwVelocity", () => {
       { x: 50, y: -20, time: 1000 },
     ];
 
-    expect(throwVelocity(samples)).toEqual({ velocityX: 500, velocityY: -200 });
+    expect(throwVelocity(samples, 1000)).toEqual({ velocityX: 500, velocityY: -200 });
+  });
+
+  it("gives no speed when the ball was held still before the release", () => {
+    const samples = [
+      { x: 0, y: 0, time: 0 },
+      { x: 200, y: 0, time: 50 },
+      { x: 400, y: 0, time: 100 },
+    ];
+
+    expect(isThrow(throwVelocity(samples, 110))).toBe(true);
+    expect(throwVelocity(samples, 2100)).toEqual({ velocityX: 0, velocityY: 0 });
   });
 
   it("caps the speed of a flick but keeps its direction", () => {
-    const { velocityX, velocityY } = throwVelocity([
-      { x: 0, y: 0, time: 0 },
-      { x: 3000, y: 4000, time: 100 },
-    ]);
+    const { velocityX, velocityY } = throwVelocity(
+      [
+        { x: 0, y: 0, time: 0 },
+        { x: 3000, y: 4000, time: 100 },
+      ],
+      100
+    );
 
     expect(Math.hypot(velocityX, velocityY)).toBeCloseTo(2600);
     expect(velocityY / velocityX).toBeCloseTo(4 / 3);
@@ -70,10 +84,13 @@ describe("throwVelocity", () => {
 
   it("gives no speed when the samples share one moment", () => {
     expect(
-      throwVelocity([
-        { x: 0, y: 0, time: 5 },
-        { x: 40, y: 0, time: 5 },
-      ])
+      throwVelocity(
+        [
+          { x: 0, y: 0, time: 5 },
+          { x: 40, y: 0, time: 5 },
+        ],
+        5
+      )
     ).toEqual({ velocityX: 0, velocityY: 0 });
   });
 });

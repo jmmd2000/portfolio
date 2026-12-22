@@ -100,9 +100,9 @@
     chase = { ...chase, ball: ballAtPointer(event) };
   }
 
-  function release(): void {
+  function release(event: PointerEvent): void {
     if (!chase?.ballHeld) return;
-    const velocity = throwVelocity(samples);
+    const velocity = throwVelocity(samples, event.timeStamp);
     chase = { ...chase, ball: { ...chase.ball, ...velocity }, ballHeld: false };
     if (!isThrow(velocity)) return;
 
