@@ -1,4 +1,4 @@
-import type { Handle, HandleServerError, RequestEvent, ServerInit } from "@sveltejs/kit";
+import { json, type Handle, type HandleServerError, type RequestEvent, type ServerInit } from "@sveltejs/kit";
 import type { User } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import { env } from "$env/dynamic/public";
@@ -62,6 +62,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   if (path.startsWith("/api/")) {
     return new Response("Sign in first", { status: 401 });
+  }
+  // A form sent by the page's script gets an answer it can show, because it can't read the login page
+  if (event.request.headers.get("x-sveltekit-action") === "true") {
+    return json({ type: "error", error: { message: "Log in first" } }, { status: 401 });
   }
   return redirectTo(loginPath);
 };

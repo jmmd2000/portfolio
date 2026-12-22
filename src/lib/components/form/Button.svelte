@@ -24,13 +24,13 @@
     justify-content: center;
     gap: 0.4rem;
     min-height: 2.75rem;
-    padding: 0.5rem 1.125rem;
+    padding: 0.5rem 1.25rem;
     border: var(--rule-row);
     border-radius: 0;
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 1rem;
+    font-size: var(--type-body);
     font-weight: 700;
     line-height: 1.2;
     cursor: pointer;

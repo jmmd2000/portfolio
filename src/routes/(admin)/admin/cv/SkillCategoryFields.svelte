@@ -1,13 +1,17 @@
 <script lang="ts">
+  import type { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
 
   interface Props {
-    values: Record<string, string>;
-    errors?: Record<string, string[] | undefined>;
+    form: EditForm;
   }
 
-  let { values, errors }: Props = $props();
+  let { form }: Props = $props();
 </script>
 
-<Field label="Category" name="category" value={values.category ?? ""} error={errors?.category?.[0]} />
-<Field label="Skills" name="items" multiline hint="One per line" value={values.items ?? ""} error={errors?.items?.[0]} />
+<div class="wide">
+  <Field label="Name" name="category" bind:value={form.values.category} error={form.errors.category?.[0]} />
+</div>
+<div class="wide">
+  <Field label="Skills" labelNote=", one per line" name="items" multiline rows={8} bind:value={form.values.items} error={form.errors.items?.[0]} />
+</div>

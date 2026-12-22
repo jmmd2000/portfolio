@@ -34,6 +34,6 @@ export const actions: Actions = {
     }
 
     await updateLiveSettings(result.data);
-    return { message: "Live parts saved." };
+    return {};
   },
 };

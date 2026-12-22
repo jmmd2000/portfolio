@@ -1,21 +1,21 @@
 <script lang="ts">
+  import type { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
 
   interface Props {
-    values: Record<string, string>;
-    errors?: Record<string, string[] | undefined>;
+    form: EditForm;
   }
 
-  let { values, errors }: Props = $props();
+  let { form }: Props = $props();
 </script>
 
 <div class="wide">
-  <Field label="Qualification" name="degree" value={values.degree ?? ""} error={errors?.degree?.[0]} />
+  <Field label="Course" name="degree" bind:value={form.values.degree} error={form.errors.degree?.[0]} />
 </div>
-<Field label="Institution" name="institution" value={values.institution ?? ""} error={errors?.institution?.[0]} />
-<Field label="Location" name="location" hint="Optional" value={values.location ?? ""} error={errors?.location?.[0]} />
+<Field label="Institution" name="institution" bind:value={form.values.institution} error={form.errors.institution?.[0]} />
+<Field label="Location" name="location" optional bind:value={form.values.location} error={form.errors.location?.[0]} />
 <div class="wide">
-  <Field label="Grade" name="grade" value={values.grade ?? ""} error={errors?.grade?.[0]} />
+  <Field label="Grade" name="grade" bind:value={form.values.grade} error={form.errors.grade?.[0]} />
 </div>
-<Field label="Started" name="startYear" placeholder="2019" inputmode="numeric" value={values.startYear ?? ""} error={errors?.startYear?.[0]} />
-<Field label="Finished" name="endYear" placeholder="2023" inputmode="numeric" value={values.endYear ?? ""} error={errors?.endYear?.[0]} />
+<Field label="Started" name="startYear" placeholder="2019" inputmode="numeric" bind:value={form.values.startYear} error={form.errors.startYear?.[0]} />
+<Field label="Finished" name="endYear" placeholder="2023" inputmode="numeric" bind:value={form.values.endYear} error={form.errors.endYear?.[0]} />

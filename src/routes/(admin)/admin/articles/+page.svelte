@@ -2,33 +2,26 @@
   import { resolve } from "$app/paths";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
   import ItemForm from "$lib/components/admin/ItemForm.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import type { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
   import { articleSlugFrom } from "$lib/schemas/article";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
-  // What was typed, when a failed add without JavaScript shows the form again
-  let title = $derived(form?.values?.title ?? "");
-  let slug = $derived(form?.values?.slug ?? "");
-
-  type FieldInputEvent = Event & { currentTarget: HTMLInputElement | HTMLTextAreaElement };
+  /** The title before the newest change to it. Set when the title gets focus, since kept text can be put back in it */
+  let titleBefore = "";
 
   /** The slug follows the title while it's empty or still made from the title, so a slug typed by hand stays */
-  function handleTitleInput(event: FieldInputEvent): void {
-    const newTitle = event.currentTarget.value;
-    if (slug === "" || slug === articleSlugFrom(title)) slug = articleSlugFrom(newTitle);
-    title = newTitle;
-  }
-
-  function handleSlugInput(event: FieldInputEvent): void {
-    slug = event.currentTarget.value;
+  function followTitle(itemForm: EditForm): void {
+    const { title, slug } = itemForm.values;
+    if (slug === "" || slug === articleSlugFrom(titleBefore)) itemForm.values.slug = articleSlugFrom(title);
+    titleBefore = title;
   }
 
   /** The server makes a slug when it's left empty, so this shows the one it would make */
-  function fillEmptySlug(): void {
-    if (slug.trim() === "") slug = articleSlugFrom(title);
+  function fillEmptySlug(itemForm: EditForm): void {
+    if (itemForm.values.slug.trim() === "") itemForm.values.slug = articleSlugFrom(itemForm.values.title);
   }
 </script>
 
@@ -46,17 +39,20 @@
     <p class="empty">No articles yet.</p>
   {/if}
 
-  <ItemForm action="?/add" legend="Add an article" add result={form}>
-    {#snippet children(errors)}
-      <Field label="Title" name="title" value={title} oninput={handleTitleInput} error={errors.title?.[0]} />
-      <Field label="Slug" name="slug" hint="The end of its address, like my-first-article" value={slug} oninput={handleSlugInput} onchange={fillEmptySlug} error={errors.slug?.[0]} />
+  <ItemForm title="New article" draftKey="article-new" addAction="?/add" saved={{ title: "", slug: "", summary: "" }} result={form}>
+    {#snippet children(itemForm)}
+      <Field
+        label="Title"
+        name="title"
+        bind:value={itemForm.values.title}
+        onfocus={() => (titleBefore = itemForm.values.title)}
+        oninput={() => followTitle(itemForm)}
+        error={itemForm.errors.title?.[0]}
+      />
+      <Field label="Slug" name="slug" bind:value={itemForm.values.slug} onchange={() => fillEmptySlug(itemForm)} error={itemForm.errors.slug?.[0]} />
       <div class="wide">
-        <Field label="Summary" name="summary" value={form?.values?.summary ?? ""} error={errors.summary?.[0]} />
+        <Field label="Summary" name="summary" bind:value={itemForm.values.summary} error={itemForm.errors.summary?.[0]} />
       </div>
-    {/snippet}
-
-    {#snippet actions()}
-      <Button type="submit" variant="primary">Add</Button>
     {/snippet}
   </ItemForm>
 </AdminPage>
@@ -77,6 +73,8 @@
   }
 
   .name {
+    display: inline-block;
+    padding-block: 0.25rem;
     font-size: 1.125rem;
     font-weight: 700;
     text-decoration-color: transparent;

@@ -15,8 +15,6 @@
     .join(", ");
 </script>
 
-<p class="note">Insert puts it at the cursor, or wraps the selected text. Ctrl or Cmd with the letter shown does the same.</p>
-
 {#each markdownGroups as group (group.name)}
   <section aria-label={group.name}>
     <h3>{group.name}</h3>

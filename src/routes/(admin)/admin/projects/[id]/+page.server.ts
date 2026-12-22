@@ -36,7 +36,7 @@ export const actions: Actions = {
 
     const updated = await updateProject(projectID(params.id), result.data);
     if (!updated) error(404, "No project with that id");
-    return { message: `${updated.title} saved.` };
+    return {};
   },
 
   delete: async ({ locals, params }) => {

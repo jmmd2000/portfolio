@@ -1,19 +1,25 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+  import AddLink from "$lib/components/admin/AddLink.svelte";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import Fold from "$lib/components/admin/Fold.svelte";
-  import ItemButtons from "$lib/components/admin/ItemButtons.svelte";
+  import { chooseItem, deletedRows, neighbourKey, type ItemRow } from "$lib/components/admin/itemChoice";
   import ItemForm from "$lib/components/admin/ItemForm.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import ItemList from "$lib/components/admin/ItemList.svelte";
+  import ItemPanes from "$lib/components/admin/ItemPanes.svelte";
+  import { formDrafts, type FormValues } from "$lib/components/form/formDrafts.svelte";
   import type { CurrentlyRow } from "$lib/server/content/currently";
   import type { PageProps } from "./$types";
   import CurrentlyFields from "./CurrentlyFields.svelte";
 
   let { data, form }: PageProps = $props();
 
-  const addResult = $derived(form?.id === "new" ? form : undefined);
+  const newRow: FormValues = { label: "", title: "", subtitle: "", url: "", imageURL: "", shown: "on" };
 
   /** A saved row as the text its form shows */
-  function rowValues(row: CurrentlyRow): Record<string, string> {
+  function rowValues(row: CurrentlyRow): FormValues {
     return {
       label: row.label,
       title: row.title,
@@ -23,52 +29,59 @@
       shown: row.shown ? "on" : "",
     };
   }
+
+  const savedRows: ItemRow[] = $derived(data.rows.map(row => ({ key: `row-${row.id}`, id: row.id, title: row.title, above: row.shown ? row.label : `${row.label}, hidden`, imageURL: row.imageURL })));
+  const rows = $derived([...savedRows, ...deletedRows("row", savedRows)]);
+
+  // The form that shows before one is picked. It stays the same when the first row moves
+  let fallbackKey = $state(untrack(() => rows[0]?.key));
+
+  const choice = $derived(
+    chooseItem(
+      page.url.searchParams.get("item") ?? form?.key ?? null,
+      rows.map(row => row.key),
+      ["row-new"],
+      fallbackKey
+    )
+  );
+  const chosen = $derived(data.rows.find(row => `row-${row.id}` === choice.key));
+
+  /** Goes back to the list, with focus on the deleted row's neighbour */
+  async function leaveDeleted(): Promise<void> {
+    const nextKey = neighbourKey(rows, choice.key) ?? "row-new";
+    fallbackKey = nextKey;
+    await goto(resolve("/admin/currently"), { replaceState: true, noScroll: true, invalidateAll: true });
+    await tick();
+    document.getElementById(`row-${nextKey}`)?.focus();
+  }
 </script>
 
 <AdminPage title="Currently" description="Edit what's listed under Currently on the home page.">
-  <ol class="rows">
-    {#each data.rows as row, index (row.id)}
-      {@const result = form?.id === row.id ? form : undefined}
-      <li>
-        <Fold name="{row.label}: {row.title}" open={result !== undefined}>
-          <ItemForm action="?/update" legend="{row.label}: {row.title}" id={row.id} {result} hideLegend>
-            {#snippet children(errors)}
-              <CurrentlyFields values={result?.values ?? rowValues(row)} {errors} />
-            {/snippet}
+  {#snippet actions()}
+    <AddLink id="row-row-new" href="?item=row-new" label="Add row" unsaved={formDrafts.has("row-new")} />
+  {/snippet}
 
-            {#snippet actions()}
-              <Button type="submit" variant="primary">Save</Button>
-            {/snippet}
-          </ItemForm>
+  <ItemPanes {choice} backLabel="Currently">
+    {#snippet lists()}
+      <ItemList label="Rows" {rows} {choice} moveAction="?/move" />
+    {/snippet}
 
-          {#snippet buttons()}
-            <ItemButtons id={row.id} name={row.title} deleteAction="?/delete" moveAction="?/move" first={index === 0} last={index === data.rows.length - 1} />
-          {/snippet}
-        </Fold>
-      </li>
-    {/each}
-  </ol>
-
-  <Fold name="Add a row" add open={addResult !== undefined}>
-    <ItemForm action="?/add" legend="Add a row" resetOnSuccess result={addResult} hideLegend>
-      {#snippet children(errors)}
-        <!-- A new row is shown unless its box is unticked -->
-        <CurrentlyFields values={addResult?.values ?? { shown: "on" }} {errors} />
-      {/snippet}
-
-      {#snippet actions()}
-        <Button type="submit" variant="primary">Add</Button>
-      {/snippet}
-    </ItemForm>
-  </Fold>
+    <!-- Each row gets a new form. Unsaved text waits in formDrafts while another row is open -->
+    {#key choice.key}
+      <ItemForm
+        title={chosen?.label ?? "New row"}
+        itemName={chosen?.title}
+        draftKey={choice.key}
+        id={chosen?.id}
+        addAction="?/add"
+        updateAction="?/update"
+        deleteAction="?/delete"
+        saved={chosen ? rowValues(chosen) : choice.key === "row-new" ? newRow : undefined}
+        result={form?.key === choice.key ? form : undefined}
+        ondeleted={leaveDeleted}
+      >
+        {#snippet children(itemForm)}<CurrentlyFields form={itemForm} />{/snippet}
+      </ItemForm>
+    {/key}
+  </ItemPanes>
 </AdminPage>
-
-<style>
-  .rows {
-    width: 100%;
-    max-width: 48rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-</style>

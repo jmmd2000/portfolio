@@ -34,11 +34,11 @@ export const actions: Actions = {
     const values = formText(await request.formData());
     const result = jobSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "jobs", id: "new", values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: "job-new", values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const job = await createJob(result.data);
-    return { list: "jobs", id: "new", message: `${job.title} at ${job.company} added.` };
+    return { key: "job-new", message: `${job.title} at ${job.company} added.` };
   },
 
   updateJob: async ({ request, locals }) => {
@@ -48,12 +48,12 @@ export const actions: Actions = {
     const id = itemID(values);
     const result = jobSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "jobs", id, values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: `job-${id}`, values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const updated = await updateJob(id, result.data);
     if (!updated) error(404, "No job with that id");
-    return { list: "jobs", id, message: `${updated.company} saved.` };
+    return { key: `job-${id}` };
   },
 
   deleteJob: async ({ request, locals }) => {
@@ -69,11 +69,11 @@ export const actions: Actions = {
     const values = formText(await request.formData());
     const result = skillCategorySchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "skills", id: "new", values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: "skill-new", values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const category = await createSkillCategory(result.data);
-    return { list: "skills", id: "new", message: `${category.category} added.` };
+    return { key: "skill-new", message: `${category.category} added.` };
   },
 
   updateSkillCategory: async ({ request, locals }) => {
@@ -83,12 +83,12 @@ export const actions: Actions = {
     const id = itemID(values);
     const result = skillCategorySchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "skills", id, values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: `skill-${id}`, values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const updated = await updateSkillCategory(id, result.data);
     if (!updated) error(404, "No skill category with that id");
-    return { list: "skills", id, message: `${updated.category} saved.` };
+    return { key: `skill-${id}` };
   },
 
   moveSkillCategory: async ({ request, locals }) => {
@@ -114,11 +114,11 @@ export const actions: Actions = {
     const values = formText(await request.formData());
     const result = qualificationSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "qualifications", id: "new", values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: "course-new", values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const qualification = await createQualification(result.data);
-    return { list: "qualifications", id: "new", message: `${qualification.degree} added.` };
+    return { key: "course-new", message: `${qualification.degree} added.` };
   },
 
   updateQualification: async ({ request, locals }) => {
@@ -128,12 +128,12 @@ export const actions: Actions = {
     const id = itemID(values);
     const result = qualificationSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { list: "qualifications", id, values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: `course-${id}`, values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const updated = await updateQualification(id, result.data);
     if (!updated) error(404, "No qualification with that id");
-    return { list: "qualifications", id, message: `${updated.degree} saved.` };
+    return { key: `course-${id}` };
   },
 
   deleteQualification: async ({ request, locals }) => {

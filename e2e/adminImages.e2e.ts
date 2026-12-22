@@ -1,3 +1,4 @@
+import { openAdminPage } from "./adminItems";
 import { createAdmin, logIn } from "./adminSession";
 import { expect, test } from "./fixtures";
 import { holdPost } from "./heldResponse";
@@ -34,18 +35,17 @@ test("an upload that finishes after its dialog closed leaves the field and a reo
   await createAdmin();
   await logIn(page);
   const finishUpload = await holdPost(page, "/api/admin/images", { name: "late.gif", url: "https://assets.e2e.invalid/late.gif", size: 10 });
-  await page.goto("/admin/projects");
-  await page.getByLabel("Screenshot URL").fill("https://example.com/chosen.png");
+  await openAdminPage(page, "/admin/projects");
   const picker = page.getByRole("dialog");
-  await page.getByRole("button", { name: "Choose image" }).click();
+  await page.getByRole("button", { name: "Choose picture" }).click();
   await picker.locator('input[type="file"]').setInputFiles({ name: "late.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
   await expect(picker.getByText("Uploading")).toBeVisible();
   await picker.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Choose image" }).click();
+  await page.getByRole("button", { name: "Choose picture" }).click();
 
   finishUpload();
 
   await expect(picker.locator(".uploads .done")).toBeVisible();
   await expect(picker).toBeVisible();
-  await expect(page.getByLabel("Screenshot URL")).toHaveValue("https://example.com/chosen.png");
+  await expect(page.locator('[name="imageURL"]')).toHaveValue("");
 });

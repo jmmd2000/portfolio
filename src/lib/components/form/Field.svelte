@@ -6,17 +6,23 @@
     HTMLTextareaAttributes & {
       label: string;
       error?: string;
-      /** A short note under the field, like "Optional". An error replaces it */
+      /** Goes on after the label, like ", one per line" */
+      labelNote?: string;
+      optional?: boolean;
+      /** Keeps the label for screen readers only, for a column of fields under one heading */
+      hideLabel?: boolean;
+      /** A short note under the field. An error replaces it */
       hint?: string;
       multiline?: boolean;
     };
 
-  let { label, error, hint, multiline = false, value, oninput, ...inputAttributes }: Props = $props();
+  let { label, labelNote = "", optional = false, hideLabel = false, error, hint, multiline = false, value = $bindable(), oninput, ...inputAttributes }: Props = $props();
 
   const id = $props.id();
   const errorID = `${id}-error`;
   const hintID = `${id}-hint`;
-  const describedBy = $derived(error ? errorID : hint ? hintID : undefined);
+  const optionalID = `${id}-optional`;
+  const describedBy = $derived([optional && optionalID, error ? errorID : hint && hintID].filter(Boolean).join(" ") || undefined);
 
   let field = $state<HTMLDivElement>();
   let bounce: Animation | undefined;
@@ -30,14 +36,16 @@
   }
 </script>
 
-<div class="field" class:invalid={error} bind:this={field}>
-  <label for={id}>{label}</label>
+<div class="field" data-field-name={label.toLowerCase()} data-invalid={error ? true : undefined} bind:this={field}>
+  <div class="heading" class:visually-hidden={hideLabel}>
+    <label for={id}>{label}{labelNote}</label>
+    {#if optional}<span class="optional" id={optionalID}>optional</span>{/if}
+  </div>
   {#if multiline}
-    <!-- Value set directly, not in the spread, so the server renders it as the textarea's text -->
     <textarea
       {id}
       rows="6"
-      {value}
+      bind:value
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy}
       {...inputAttributes}
@@ -48,7 +56,7 @@
   {:else}
     <input
       {id}
-      {value}
+      bind:value
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy}
       {...inputAttributes}
@@ -72,22 +80,34 @@
     gap: 0.35rem;
   }
 
-  label {
+  .heading {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-1);
     font-size: var(--type-small);
-    font-weight: 700;
+  }
+
+  label {
+    font-weight: 600;
+  }
+
+  .optional {
+    color: var(--muted);
+    font-weight: 500;
   }
 
   input,
   textarea {
     width: 100%;
     min-height: 2.75rem;
-    padding: 0.625rem 0.75rem;
-    border: var(--rule-row);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
     border-radius: 0;
     background: var(--paper);
     color: var(--ink);
     font: inherit;
     font-size: 1rem;
+    line-height: 1.5;
     caret-color: var(--red);
 
     &:focus-visible {
@@ -97,12 +117,13 @@
 
   textarea {
     min-height: 7rem;
-    line-height: 1.5;
     resize: vertical;
   }
 
-  .invalid :is(input, textarea) {
-    border-color: var(--red);
+  /* The padding gives back the border's extra pixel, so the text stays where it was */
+  .field[data-invalid] :is(input, textarea) {
+    padding: calc(0.5rem - 1px) calc(0.75rem - 1px);
+    border: 2px solid var(--red-text);
   }
 
   .hint {
@@ -112,7 +133,7 @@
 
   .error {
     color: var(--red-text);
-    font-size: 0.875rem;
+    font-size: var(--type-small);
     font-weight: 700;
   }
 </style>

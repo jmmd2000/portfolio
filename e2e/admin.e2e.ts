@@ -15,7 +15,7 @@ test("a signed-out visitor can't reach the admin, or save anything in it", async
   expect(response.status()).toBe(401);
 
   // The origin header gets the request past SvelteKit's cross-site check, so it reaches the sign-in check
-  const save = await request.post("/admin/socials?/add", { headers: { origin: baseURL ?? "" }, form: { name: "Spam", url: "https://example.com" }, maxRedirects: 0 });
+  const save = await request.post("/admin/socials?/save", { headers: { origin: baseURL ?? "" }, form: { "name-new": "Spam", "url-new": "https://example.com" }, maxRedirects: 0 });
   expect(save.status()).toBe(303);
   expect(save.headers()["location"]).toBe("/admin/login");
 
@@ -93,10 +93,10 @@ test("the admin can change the password, but only with the current one", async (
   await logIn(page);
 
   await changePassword(page, "not-the-password", "a-brand-new-password");
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Current password")).toHaveAttribute("aria-invalid", "true");
 
   await changePassword(page, adminPassword, "a-brand-new-password");
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Password changed");
 
   await page.goto("/admin");
   await page.getByRole("button", { name: "Log out" }).click();
@@ -111,7 +111,7 @@ test("changing the password signs out every other session", async ({ page, brows
   await logIn(otherDevice);
 
   await changePassword(page, adminPassword, "a-brand-new-password");
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Password changed");
 
   await otherDevice.goto("/admin");
   await expect(otherDevice).toHaveURL("/admin/login");

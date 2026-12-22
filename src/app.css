@@ -122,6 +122,9 @@
   /* Side padding for a full-width block: its rules and background reach the edges, and its content stays in a centred column */
   --page-padding: max(var(--page-gutter), (100% - var(--page-width)) / 2);
   --reading-width: 44.5rem;
+
+  /* The empty space an admin form keeps under it, where a question such as "Delete GitHub?" opens */
+  --question-space: 7rem;
 }
 
 :root[data-theme="light"] {

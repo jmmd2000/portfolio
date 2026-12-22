@@ -5,14 +5,15 @@ export function isHTTPSAddress(text: string): boolean {
   return /^https:\/\/[^/\\]/i.test(text) && z.url({ protocol: /^https$/ }).safeParse(text).success;
 }
 
+const addressMessage = "Start the address with https://";
+
 export function httpsURL(label: string) {
-  return z.string().trim().refine(isHTTPSAddress, `Use a full https:// address for the ${label}`);
+  return z.string().trim().min(1, `Add the ${label}.`).refine(isHTTPSAddress, addressMessage);
 }
 
-export function optionalHTTPSURL(label: string) {
-  return z
-    .string()
-    .trim()
-    .refine(text => text === "" || isHTTPSAddress(text), `Use a full https:// address for the ${label} or leave it empty`)
-    .transform(text => (text === "" ? null : text));
-}
+/** A web address, or null when it's left empty */
+export const optionalHTTPSURL = z
+  .string()
+  .trim()
+  .refine(text => text === "" || isHTTPSAddress(text), addressMessage)
+  .transform(text => (text === "" ? null : text));

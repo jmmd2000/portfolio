@@ -28,11 +28,11 @@ export const actions: Actions = {
     const values = formText(await request.formData());
     const result = currentlyRowSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { id: "new", values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: "row-new", values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const row = await createCurrentlyRow(result.data);
-    return { id: "new", message: `${row.title} added.` };
+    return { key: "row-new", message: `${row.title} added.` };
   },
 
   update: async ({ request, locals }) => {
@@ -42,12 +42,12 @@ export const actions: Actions = {
     const id = rowID(values);
     const result = currentlyRowSchema.safeParse(values);
     if (!result.success) {
-      return fail(400, { id, values, errors: z.flattenError(result.error).fieldErrors });
+      return fail(400, { key: `row-${id}`, values, errors: z.flattenError(result.error).fieldErrors });
     }
 
     const updated = await updateCurrentlyRow(id, result.data);
     if (!updated) error(404, "No row with that id");
-    return { id, message: `${updated.title} saved.` };
+    return { key: `row-${id}` };
   },
 
   move: async ({ request, locals }) => {

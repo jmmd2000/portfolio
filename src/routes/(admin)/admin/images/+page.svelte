@@ -3,11 +3,11 @@
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import ConfirmDelete from "$lib/components/admin/ConfirmDelete.svelte";
-  import CopyButton from "$lib/components/contact/CopyButton.svelte";
+  import Confirm from "$lib/components/admin/Confirm.svelte";
+  import FormStatus from "$lib/components/admin/FormStatus.svelte";
   import FormMessage from "$lib/components/form/FormMessage.svelte";
   import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
-  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
+  import CopyAddress from "$lib/components/images/CopyAddress.svelte";
   import ImageUploader from "$lib/components/images/ImageUploader.svelte";
   import { formatBytes } from "$lib/images/formatBytes";
   import type { PageProps } from "./$types";
@@ -23,9 +23,7 @@
 </script>
 
 <AdminPage title="Images" description="The site's images.">
-  {#if failedName === undefined}
-    <SubmissionMessage status={deletion.status} />
-  {/if}
+  <FormStatus status={failedName === undefined ? deletion.status : undefined} />
 
   {#if data.failed}
     <FormMessage status="error">The image storage couldn't be reached, so the images can't be listed. Try again in a minute.</FormMessage>
@@ -54,10 +52,10 @@
             {/if}
             <form class="actions" method="POST" use:enhance={deletion.submit} onsubmit={() => (submittedName = image.name)}>
               <input type="hidden" name="name" value={image.name} />
-              <CopyButton text={image.url} label="Copy address" />
-              <ConfirmDelete name={image.name} formaction="?/delete" note={image.usedBy.length > 0 ? `Still used by ${image.usedBy.join(", ")}.` : undefined} />
+              <CopyAddress address={image.url} name={image.name} />
+              <Confirm verb="Delete" name={image.name} formaction="?/delete" note={image.usedBy.length > 0 ? `Still used by ${image.usedBy.join(", ")}.` : undefined} />
               {#if failedName === image.name}
-                <SubmissionMessage status={deletion.status} />
+                <FormStatus status={deletion.status} />
               {/if}
             </form>
           </li>
@@ -89,18 +87,21 @@
   .images {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
-    gap: var(--space-3) var(--space-2);
+    gap: 0 var(--space-2);
     width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  /* Each image keeps room under it for its own delete question */
   li {
+    position: relative;
     display: grid;
     align-content: start;
     gap: 0.25rem;
     min-width: 0;
+    padding-bottom: var(--question-space);
   }
 
   .thumbnail {

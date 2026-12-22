@@ -1,15 +1,19 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import ItemButtons from "$lib/components/admin/ItemButtons.svelte";
+  import FormStatus from "$lib/components/admin/FormStatus.svelte";
   import ItemForm from "$lib/components/admin/ItemForm.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import MoveButtons from "$lib/components/admin/MoveButtons.svelte";
+  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
   import Field from "$lib/components/form/Field.svelte";
-  import ImageField from "$lib/components/images/ImageField.svelte";
+  import PictureField from "$lib/components/images/PictureField.svelte";
   import type { Project } from "$lib/server/content/projects";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
+
+  const moves = new FormSubmission();
 
   /** Where a project shows, as one line: "Published · Featured · On the CV", or "Not published" */
   function projectStatus(project: Project): string {
@@ -31,24 +35,23 @@
           <a class="name" href={resolve("/(admin)/admin/projects/[id]", { id: String(project.id) })}>{project.title}</a>
           <p class="status" class:draft={!project.published}>{projectStatus(project)}</p>
         </div>
-        <div class="buttons">
-          <ItemButtons id={project.id} name={project.title} moveAction="?/move" first={index === 0} last={index === data.projects.length - 1} />
-        </div>
+        <form method="POST" action="?/move" use:enhance={moves.submit}>
+          <input type="hidden" name="id" value={project.id} />
+          <MoveButtons name={project.title} first={index === 0} last={index === data.projects.length - 1} />
+        </form>
       </li>
     {/each}
   </ol>
 
-  <ItemForm action="?/add" legend="Add a project" add result={form}>
-    {#snippet children(errors)}
-      <Field label="Name" name="title" value={form?.values?.title ?? ""} error={errors.title?.[0]} />
-      <Field label="One-liner" name="description" value={form?.values?.description ?? ""} error={errors.description?.[0]} />
-      <div class="wide">
-        <ImageField label="Screenshot URL" name="imageURL" placeholder="https://assets.jamesmddoyle.com/..." value={form?.values?.imageURL ?? ""} error={errors.imageURL?.[0]} />
-      </div>
-    {/snippet}
+  <FormStatus status={moves.status} />
 
-    {#snippet actions()}
-      <Button type="submit" variant="primary">Add</Button>
+  <ItemForm title="New project" draftKey="project-new" addAction="?/add" saved={{ title: "", description: "", imageURL: "" }} result={form}>
+    {#snippet children(itemForm)}
+      <Field label="Name" name="title" bind:value={itemForm.values.title} error={itemForm.errors.title?.[0]} />
+      <Field label="One-liner" name="description" bind:value={itemForm.values.description} error={itemForm.errors.description?.[0]} />
+      <div class="wide">
+        <PictureField noun="picture" name="imageURL" bind:value={itemForm.values.imageURL} error={itemForm.errors.imageURL?.[0]} />
+      </div>
     {/snippet}
   </ItemForm>
 </AdminPage>
@@ -77,11 +80,7 @@
     }
 
     @media (max-width: 40rem) {
-      grid-template-columns: 5rem minmax(0, 1fr);
-
-      .buttons {
-        grid-column: 1 / -1;
-      }
+      grid-template-columns: 4rem minmax(0, 1fr) auto;
     }
   }
 
@@ -96,6 +95,8 @@
   }
 
   .name {
+    display: inline-block;
+    padding-block: 0.25rem;
     font-size: 1.125rem;
     font-weight: 700;
     text-decoration-color: transparent;
@@ -121,9 +122,5 @@
     .name:hover {
       text-decoration-color: var(--red);
     }
-  }
-
-  .buttons {
-    display: flex;
   }
 </style>

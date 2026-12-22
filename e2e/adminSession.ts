@@ -15,9 +15,24 @@ export async function createAdmin(): Promise<void> {
  * It doesn't check the result, so tests can log in with a wrong password too
  */
 export async function logIn(page: Page, withPassword = adminPassword): Promise<void> {
+  // A failed sign-in has shown the site's error page with nothing in the server's log, so the browser's own errors go in the test's output
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(`${error}`));
+  page.on("console", message => message.type() === "error" && errors.push(message.text()));
+  page.on("requestfailed", request => errors.push(`${request.url()} ${request.failure()?.errorText}`));
+
+  try {
+    await submitLogin(page, withPassword);
+  } catch (error) {
+    console.error("Signing in failed. The browser's errors:", errors);
+    throw error;
+  }
+}
+
+async function submitLogin(page: Page, password: string): Promise<void> {
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(adminEmail);
-  await page.getByLabel("Password").fill(withPassword);
+  await page.getByLabel("Password").fill(password);
   const answer = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/admin/login");
   await page.getByRole("button", { name: "Log in" }).click();
   await answer;

@@ -7,7 +7,7 @@
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import ConfirmDelete from "$lib/components/admin/ConfirmDelete.svelte";
+  import Confirm from "$lib/components/admin/Confirm.svelte";
   import ArticleView from "$lib/components/articles/ArticleView.svelte";
   import { clearDraft, formatDraftTime, hasSameText, readDraft, writeDraft, type ArticleDraft, type DraftText } from "$lib/components/editor/articleDraft";
   import EditorPanel from "$lib/components/editor/EditorPanel.svelte";
@@ -16,19 +16,18 @@
   import { applyMarkup, shortcutEntries, shortcutMarkup, type Markup } from "$lib/components/editor/markdownInsert";
   import { blockIndexAt } from "$lib/components/editor/previewBlock";
   import { replaceText } from "$lib/components/editor/replaceText";
-  import { savedTimeLabel } from "$lib/components/editor/savedTime";
   import Button from "$lib/components/form/Button.svelte";
   import Field from "$lib/components/form/Field.svelte";
-  import { focusFirstError } from "$lib/components/form/formSubmission.svelte";
+  import { failureText } from "$lib/components/form/formResult";
   import ImagePicker from "$lib/components/images/ImagePicker.svelte";
   import PageHead from "$lib/components/head/PageHead.svelte";
   import ThemeToggle from "$lib/components/theme/ThemeToggle.svelte";
+  import { savedTimeLabel } from "$lib/savedTime";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
   interface ArticleFields extends DraftText {
-    slug: string;
     published: boolean;
   }
 
@@ -50,7 +49,7 @@
 
   const fields = $state(untrack(firstFields));
 
-  const hasChanges = $derived(!hasSameText(fields, savedFields) || fields.slug !== savedFields.slug || fields.published !== savedFields.published);
+  const hasChanges = $derived(!hasSameText(fields, savedFields) || fields.published !== savedFields.published);
 
   // Set by a save: whether it turned a draft live, or found nothing to save. Typing clears both
   let justPublished = $state(false);
@@ -60,7 +59,7 @@
 
   const status = $derived.by(() => {
     if (problem !== "") return problem;
-    if (form?.errors) return "Not saved. Fix the fields with errors.";
+    if (form?.errors) return "Not saved. Check the fields in red.";
     if (hasChanges) return "Unsaved changes";
     if (nothingToSave) return "Nothing to save.";
     if (justPublished) return "Published.";
@@ -85,28 +84,21 @@
   let formElement = $state<HTMLFormElement>();
   let bodyField = $state<HTMLTextAreaElement>();
   let previewPane = $state<HTMLDivElement>();
-  let shownPane = $state<"write" | "preview">("write");
+  // On a narrow screen only one of these shows at a time
+  let shownPane = $state<"write" | "preview" | "details">("write");
   let offeredDraft = $state<ArticleDraft | null>(null);
   let cursorMovedAt = 0;
 
   /** Keeps the writing in the browser, unless it's the same as what's saved */
   function keepDraft(saved: DraftText): void {
     if (!hasSameText(fields, saved)) {
-      writeDraft(articleID, { title: fields.title, summary: fields.summary, body: fields.body, savedAt: new Date() });
+      writeDraft(articleID, { title: fields.title, slug: fields.slug, summary: fields.summary, body: fields.body, savedAt: new Date() });
       return;
     }
 
     // An offered draft may have been replaced by writing that's now undone or saved, so it's kept again
     if (offeredDraft) writeDraft(articleID, offeredDraft);
     else clearDraft(articleID);
-  }
-
-  function handleSlugInput(event: Event & { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void {
-    fields.slug = event.currentTarget.value;
-  }
-
-  function handleSummaryInput(event: Event & { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void {
-    fields.summary = event.currentTarget.value;
   }
 
   function handleFormInput(): void {
@@ -127,11 +119,23 @@
     bodyField.setSelectionRange(result.start, result.end);
   }
 
+  /** Inserts from the Insert panel, and puts the cursor after what it added, ready for typing */
+  async function insertFromPanel(markup: Markup, closePanel: () => void): Promise<void> {
+    if (!bodyField) return;
+
+    const lengthAfterCursor = bodyField.value.length - bodyField.selectionEnd;
+    closePanel();
+    await insertMarkup(markup);
+    const cursor = bodyField.value.length - lengthAfterCursor;
+    bodyField.setSelectionRange(cursor, cursor);
+  }
+
   // The offered draft stays in memory, so new writing can replace the kept copy while the offer still shows
   function restoreDraft(): void {
     if (!offeredDraft) return;
 
     fields.title = offeredDraft.title;
+    fields.slug = offeredDraft.slug;
     fields.summary = offeredDraft.summary;
     fields.body = offeredDraft.body;
     offeredDraft = null;
@@ -203,6 +207,15 @@
     if (focused instanceof HTMLElement && document.activeElement === document.body) focused.focus({ preventScroll: true });
   }
 
+  /** Moves focus to the first field with an error, in the pane that holds it */
+  async function showFirstError(): Promise<void> {
+    const errors = form?.errors;
+    shownPane = errors?.title || errors?.slug || errors?.summary ? "details" : "write";
+    // A field can only take focus once Svelte shows its pane
+    await tick();
+    formElement?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }
+
   const saveArticle: SubmitFunction = ({ action, cancel }) => {
     const deleting = action.search === "?/delete";
     problem = "";
@@ -216,7 +229,7 @@
     const wasPublished = data.article.published;
     return async ({ result, update }) => {
       if (result.type === "error") {
-        problem = `${deleting ? "Not deleted" : "Not saved"}. Reconnect or log in again.`;
+        problem = failureText(deleting ? "deleted" : "saved", result.status);
         return;
       }
       // Only a delete redirects
@@ -235,10 +248,7 @@
       // The form is gone if the editor was left during the save, and the page's data is another page's
       if (!formElement) return;
       if (result.type === "failure") {
-        // The body can only take focus once Svelte shows its pane
-        if (form?.errors?.body) shownPane = "write";
-        await tick();
-        focusFirstError(formElement);
+        await showFirstError();
         return;
       }
       justPublished = !wasPublished && savedFields.published;
@@ -251,7 +261,7 @@
 
   $effect(() => {
     untrack(() => {
-      const draft = readDraft(articleID);
+      const draft = readDraft(articleID, savedFields.slug);
       if (draft && !hasSameText(draft, savedFields)) offeredDraft = draft;
     });
 
@@ -263,7 +273,7 @@
 
 <PageHead title="Editing {data.article.title}" description="Write an article." noindex />
 
-<form class="editor" method="POST" action="?/save" bind:this={formElement} use:enhance={saveArticle} oninput={handleFormInput}>
+<form class="editor" data-shown={shownPane} method="POST" action="?/save" bind:this={formElement} use:enhance={saveArticle} oninput={handleFormInput}>
   <header class="bar">
     <a class="back label" href={resolve("/admin/articles")}><ArrowLeft size="1.125em" aria-hidden="true" /> <span class="back-label">Articles</span></a>
 
@@ -282,39 +292,35 @@
       {/if}
     </div>
 
-    <div class="tools">
-      <p class="status" class:error={problem !== "" || form?.errors} role="status">{status}</p>
-      <!-- A checkbox underneath, so it works without JavaScript. Either word toggles it -->
-      <label class="switch">
-        <span class="side" aria-hidden="true">Draft</span>
-        <input type="checkbox" role="switch" name="published" aria-label="Published" bind:checked={fields.published} />
-        <span class="track" aria-hidden="true"></span>
-        <span class="side" aria-hidden="true">Published</span>
-      </label>
-      <span class="theme"><ThemeToggle /></span>
-      <span class="save"><Button type="submit" variant="primary">Save</Button></span>
-    </div>
+    <!-- A checkbox underneath, so it works without JavaScript. Either word toggles it -->
+    <label class="switch">
+      <span class="side" aria-hidden="true">Draft</span>
+      <input type="checkbox" role="switch" name="published" aria-label="Published" bind:checked={fields.published} />
+      <span class="track" aria-hidden="true"></span>
+      <span class="side" aria-hidden="true">Published</span>
+    </label>
+    <span class="theme"><ThemeToggle /></span>
+    <p class="status" class:error={problem !== "" || form?.errors} role="status">{status}</p>
+    <span class="save"><Button type="submit" variant="primary">Save</Button></span>
   </header>
 
   <div class="details">
-    <Field label="Slug" name="slug" value={fields.slug} oninput={handleSlugInput} error={form?.errors?.slug?.[0]} />
-    <Field label="Summary" name="summary" value={fields.summary} oninput={handleSummaryInput} error={form?.errors?.summary?.[0]} />
-    <div class="details-actions">
-      <!-- The saved slug, since the address only changes once a new slug is saved -->
-      <a class="view" href={resolve("/(site)/articles/[slug]", { slug: data.article.slug })} target="_blank" rel="noopener">
-        View<span class="visually-hidden"> (opens in a new tab)</span>
-        <ArrowUpRight size="1.125em" aria-hidden="true" />
-      </a>
-      <ConfirmDelete name={data.article.title} formaction="?/delete" large />
-    </div>
+    <Field label="Slug" name="slug" bind:value={fields.slug} error={form?.errors?.slug?.[0]} />
+    <Field label="Summary" name="summary" bind:value={fields.summary} error={form?.errors?.summary?.[0]} />
+    <!-- The saved slug, since the address only changes once a new slug is saved -->
+    <a class="view" href={resolve("/(site)/articles/[slug]", { slug: data.article.slug })} target="_blank" rel="noopener">
+      View<span class="visually-hidden"> (opens in a new tab)</span>
+      <ArrowUpRight size="1.125em" aria-hidden="true" />
+    </a>
   </div>
 
   <div class="tabs">
     <button type="button" aria-pressed={shownPane === "write"} onclick={() => (shownPane = "write")}>Write</button>
     <button type="button" aria-pressed={shownPane === "preview"} onclick={() => (shownPane = "preview")}>Preview</button>
+    <button type="button" aria-pressed={shownPane === "details"} onclick={() => (shownPane = "details")}>Details</button>
   </div>
 
-  <div class="panes" data-shown={shownPane}>
+  <div class="panes">
     <div class="writing">
       {#if offeredDraft}
         <div class="restore">
@@ -334,7 +340,7 @@
         <ImagePicker small onpick={url => insertMarkup({ kind: "block", block: `![Alt text](${url})`, select: "Alt text" })} />
         <EditorPanel label="Insert">
           {#snippet icon()}<Plus size="1.125em" aria-hidden="true" />{/snippet}
-          <MarkdownReference oninsert={insertMarkup} />
+          {#snippet children(close)}<MarkdownReference oninsert={markup => insertFromPanel(markup, close)} />{/snippet}
         </EditorPanel>
       </div>
       <textarea
@@ -370,7 +376,7 @@
           html={preview.html}
         />
         {#if fields.body.trim() === ""}
-          <p class="empty">The body shows here as you write.</p>
+          <p class="empty">Nothing written yet.</p>
         {/if}
       </div>
     </div>
@@ -382,6 +388,7 @@
       {wordCount === 1 ? "word" : "words"}
       {#if wordCount > 0}· {preview.readingMinutes} minute read{/if}
     </p>
+    <Confirm verb="Delete" name={data.article.title} formaction="?/delete" />
   </footer>
 </form>
 
@@ -396,10 +403,11 @@
   .bar {
     display: grid;
     grid-area: bar;
-    grid-template-areas: "back title tools";
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "back title switch theme status save";
+    /* The status has a set width, so a longer one wraps and never takes room from the title */
+    grid-template-columns: auto minmax(0, 1fr) auto auto 9rem auto;
     align-items: center;
-    gap: var(--space-1) var(--space-3);
+    gap: var(--space-1) var(--space-2);
     padding: var(--space-1) var(--page-gutter);
     border-bottom: var(--rule-section);
   }
@@ -409,6 +417,8 @@
     grid-area: back;
     align-items: center;
     gap: 0.4rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
     text-decoration-color: transparent;
     transition: text-decoration-color var(--duration-quick) var(--ease-out);
   }
@@ -441,16 +451,18 @@
     }
   }
 
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    grid-area: tools;
-    justify-content: end;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
+  .theme {
+    grid-area: theme;
+  }
+
+  .save {
+    grid-area: save;
   }
 
   .status {
+    grid-area: status;
+    text-align: end;
+    line-height: 1.3;
     color: var(--muted);
     font-size: var(--type-small);
     font-weight: 600;
@@ -463,7 +475,8 @@
 
   .tabs {
     button {
-      min-height: 2.25rem;
+      flex: 1;
+      min-height: 2.75rem;
       padding: 0.25rem 0.75rem;
       border: 0;
       background: transparent;
@@ -482,6 +495,7 @@
 
   .switch {
     display: inline-flex;
+    grid-area: switch;
     align-items: center;
     gap: 0.5rem;
     min-height: 2.25rem;
@@ -550,27 +564,20 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .details-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    /* The height of a field's label and the gap under it, so the actions line up with the inputs */
-    padding-top: calc(var(--type-small) * 1.6 + 0.35rem);
-  }
-
   .view {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     min-height: 2.75rem;
+    /* The height of a field's label and the gap under it, so the link lines up with the inputs */
+    margin-top: calc(var(--type-small) * 1.6 + 0.35rem);
     font-weight: 700;
   }
 
   .tabs {
     display: none;
     grid-area: tabs;
-    padding: var(--space-1) var(--page-gutter);
+    padding: 0.25rem var(--page-gutter);
     border-bottom: 1px solid var(--line);
   }
 
@@ -668,12 +675,21 @@
   }
 
   .footer {
+    position: relative;
+    display: flex;
     grid-area: footer;
-    padding: var(--space-1) var(--page-gutter);
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--page-gutter);
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: var(--type-small);
     font-weight: 600;
+  }
+
+  .footer :global(.question) {
+    color: var(--ink);
   }
 
   kbd {
@@ -689,9 +705,83 @@
     }
   }
 
-  @media (max-width: 64rem) {
+  /* The delete question opens in the footer's empty middle */
+  @media (min-width: 64.01rem) {
+    .footer :global(.question) {
+      inset: 0 calc(var(--page-gutter) + 4rem) 0 14rem;
+      grid-auto-flow: column;
+      justify-content: end;
+      align-content: center;
+      align-items: center;
+      gap: var(--space-2);
+      height: auto;
+
+      :global(p) {
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+      }
+
+      :global(button) {
+        min-height: 2.25rem;
+        padding-block: 0.25rem;
+      }
+    }
+  }
+
+  /* One pane at a time, with everything but the writing in the Details pane, so the writing gets most of the screen */
+  @media (max-width: 64rem) and (scripting: enabled) {
+    .editor {
+      grid-template-areas:
+        "back theme status save"
+        "tabs tabs tabs tabs"
+        "title title title title"
+        "switch switch switch switch"
+        "details details details details"
+        "footer footer footer footer"
+        "panes panes panes panes";
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .editor > * {
+      align-self: stretch;
+    }
+
+    .editor[data-shown="details"] {
+      height: auto;
+      min-height: 100dvh;
+    }
+
+    /* Its parts join the editor's grid, so the title and the switch can sit under the tabs */
+    .bar {
+      display: contents;
+    }
+
+    .back {
+      margin-left: var(--page-gutter);
+    }
+
+    .theme {
+      margin-left: var(--space-1);
+    }
+
+    .save {
+      margin: 0.25rem var(--page-gutter) 0.25rem var(--space-2);
+    }
+
+    .title-field,
+    .switch {
+      margin: var(--space-2) var(--page-gutter) 0;
+    }
+
+    .switch {
+      justify-self: start;
+    }
+
     .tabs {
       display: flex;
+      border-top: var(--rule-section);
     }
 
     .panes {
@@ -699,60 +789,80 @@
     }
 
     .writing {
+      padding-top: 0.25rem;
       border-right: 0;
     }
 
-    .panes[data-shown="write"] .preview,
-    .panes[data-shown="preview"] .writing {
-      display: none;
-    }
-  }
+    .toolbar {
+      padding-bottom: 0.25rem;
 
-  @media (max-width: 54rem) {
-    .bar {
-      grid-template-areas: "back tools" "title title";
-      grid-template-columns: auto minmax(0, 1fr);
+      /* A phone has no keys for the shortcuts, and the letters take a row's worth of room */
+      kbd {
+        display: none;
+      }
     }
 
     .details {
       grid-template-columns: minmax(0, 1fr);
+      border-bottom: 0;
     }
 
-    .details-actions {
-      padding-top: 0;
+    .view {
+      margin-top: 0;
+      justify-self: start;
+    }
+
+    .footer {
+      align-items: start;
+      padding-bottom: calc(var(--question-space) + var(--space-2));
+      border-top: 0;
+      line-height: 2.75rem;
+
+      :global(.question) {
+        inset-inline: var(--page-gutter);
+      }
+    }
+
+    .editor:not([data-shown="details"]) :is(.title-field, .switch, .details, .footer),
+    .editor:not([data-shown="write"]) .writing,
+    .editor:not([data-shown="preview"]) .preview,
+    .editor[data-shown="details"] .panes {
+      display: none;
+    }
+  }
+
+  /* Without scripts the tabs do nothing, so everything but the preview shows, one part under the other */
+  @media (max-width: 64rem) and (scripting: none) {
+    .editor {
+      grid-template-areas: "bar" "details" "panes" "footer";
+      grid-template-rows: none;
+      height: auto;
+    }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .title-field {
+      flex-basis: 100%;
+    }
+
+    .details,
+    .panes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .preview {
+      display: none;
+    }
+
+    .body {
+      min-height: 60vh;
     }
   }
 
   @media (max-width: 40rem) {
-    /* The tools join the bar's grid, so Save stays beside the back link and the status gets a row of its own */
-    .bar {
-      grid-template-areas: "back theme save" "title title title" "switch status status";
-      grid-template-columns: minmax(0, 1fr) auto auto;
-    }
-
-    .tools {
-      display: contents;
-    }
-
-    .theme {
-      grid-area: theme;
-    }
-
-    .save {
-      grid-area: save;
-    }
-
-    .switch {
-      grid-area: switch;
-      justify-self: start;
-    }
-
-    .status {
-      grid-area: status;
-      justify-self: end;
-      text-align: end;
-    }
-
     .back-label {
       position: absolute;
       width: 1px;
@@ -760,10 +870,6 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-
-    .tabs button {
-      flex: 1;
     }
   }
 </style>

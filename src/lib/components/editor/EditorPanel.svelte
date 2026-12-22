@@ -6,7 +6,8 @@
     label: string;
     /** The icon before the label on the button that opens the panel */
     icon: Snippet;
-    children: Snippet;
+    /** What the panel holds. It gets a function that closes the panel and leaves focus alone */
+    children: Snippet<[close: () => void]>;
   }
 
   let { label, icon, children }: Props = $props();
@@ -17,6 +18,10 @@
   // Reads and sets the element's own open state, which changes at once, unlike the toggle event that follows it
   function close(): void {
     if (details) details.open = false;
+  }
+
+  function closeToButton(): void {
+    close();
     summary?.focus();
   }
 
@@ -24,7 +29,7 @@
     // Escape that something inside the panel already handled leaves the panel open
     if (event.key !== "Escape" || !details?.open || event.defaultPrevented) return;
 
-    close();
+    closeToButton();
   }
 </script>
 
@@ -35,9 +40,9 @@
   <div class="panel">
     <div class="heading">
       <h2>{label}</h2>
-      <button class="close" type="button" aria-label="Close the {label.toLowerCase()} panel" onclick={close}><X size="1.25em" aria-hidden="true" /></button>
+      <button class="close" type="button" aria-label="Close the {label.toLowerCase()} panel" onclick={closeToButton}><X size="1.25em" aria-hidden="true" /></button>
     </div>
-    {@render children()}
+    {@render children(close)}
   </div>
 </details>
 

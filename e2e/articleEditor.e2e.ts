@@ -184,13 +184,13 @@ test("a failed delete keeps the draft, and a successful one clears it without an
 
   await page.route(/\?\/delete/, route => route.abort());
   await page.locator("summary", { hasText: "Delete" }).click();
-  await page.getByRole("button", { name: "Delete How the sand falls" }).click();
+  await page.getByRole("button", { name: "Yes, delete How the sand falls" }).click();
   await expect(page.getByRole("status")).toHaveClass(/error/);
   await expect(page.getByLabel("Body")).toHaveValue("## Unsaved");
   expect(await keptDraft(page)).toContain("Unsaved");
 
   await page.unroute(/\?\/delete/);
-  await page.getByRole("button", { name: "Delete How the sand falls" }).click();
+  await page.getByRole("button", { name: "Yes, delete How the sand falls" }).click();
   await page.waitForURL("/admin/articles");
   await page.waitForLoadState("networkidle");
   expect(await keptDraft(page)).toBeNull();
@@ -226,3 +226,44 @@ test("a refused save moves focus to the title or the body, with its error as the
   await expect(body).toHaveAccessibleDescription(/100,000/);
   await expect(title).toHaveAccessibleDescription("");
 });
+
+test("Insert closes after use, with the cursor after what it added", async ({ page }) => {
+  await openArticle(page);
+  await page.getByLabel("Body").focus();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("End");
+  await page.locator("summary", { hasText: "Insert" }).click();
+  await page.getByRole("button", { name: "Insert rule" }).click();
+
+  await expect(page.getByRole("heading", { name: "Insert" })).toBeHidden();
+  await expect(page.getByLabel("Body")).toBeFocused();
+  await page.keyboard.type("After");
+  await expect(page.getByLabel("Body")).toHaveValue("## The grid\n\n---After\n\nEach cell holds one material.");
+});
+
+test("an unsaved slug is offered again after a reload", async ({ page }) => {
+  await openArticle(page);
+  await page.getByLabel("Slug").fill("falling-sand");
+  await page.reload();
+  await page.getByRole("button", { name: "Restore" }).click();
+
+  await expect(page.getByLabel("Slug")).toHaveValue("falling-sand");
+});
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+]) {
+  test(`at ${size.width}x${size.height} at least half the screen is for writing, and a refused title opens its pane`, async ({ page }) => {
+    await openArticle(page);
+    await page.setViewportSize(size);
+    const box = await page.getByLabel("Body").boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(size.height / 2);
+
+    await page.getByRole("button", { name: "Details" }).click();
+    await page.getByLabel("Title", { exact: true }).fill("");
+    await page.getByRole("button", { name: "Write", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  });
+}

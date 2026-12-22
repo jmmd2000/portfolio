@@ -17,6 +17,6 @@ export const actions: Actions = {
     }
 
     await updateProfile(result.data);
-    return { message: "Profile saved." };
+    return {};
   },
 };

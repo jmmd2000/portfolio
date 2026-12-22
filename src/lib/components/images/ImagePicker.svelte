@@ -10,9 +10,11 @@
     /** The opening button's text */
     label?: string;
     small?: boolean;
+    /** The id of text about the button, like what's wrong with its field */
+    describedBy?: string;
   }
 
-  let { onpick, label = "Choose image", small = false }: Props = $props();
+  let { onpick, label = "Choose image", small = false, describedBy }: Props = $props();
 
   const libraryImagesSchema = z.array(z.object({ name: z.string(), url: z.url() }));
   type LibraryImage = z.infer<typeof libraryImagesSchema>[number];
@@ -24,6 +26,15 @@
   let status = $state<"loading" | "ready" | "failed">("loading");
   // Each opening counts up, so a list or an upload that arrives after the dialog closed or opened again is ignored
   let opening = $state(0);
+
+  /** What a screen reader hears as the library loads */
+  const announcement = $derived.by(() => {
+    if (status === "loading") return "Loading the images";
+    // The message on the page is an alert, which announces itself
+    if (status === "failed") return "";
+    if (images.length === 0) return "No images yet";
+    return images.length === 1 ? "1 image" : `${images.length} images`;
+  });
 
   function isCurrent(thisOpening: number): boolean {
     return thisOpening === opening && dialog?.open === true;
@@ -74,7 +85,7 @@
   }
 </script>
 
-<Button {small} onclick={openPicker}>{label}</Button>
+<Button {small} aria-describedby={describedBy} onclick={openPicker}>{label}</Button>
 
 <dialog class="picker" aria-labelledby={headingID} bind:this={dialog} onkeydown={keepInside} oninput={keepInside} onchange={keepInside}>
   <div class="head">
@@ -84,13 +95,14 @@
 
   <ImageUploader onfinished={finishFor(opening)} showSettings={false} />
 
+  <p class="visually-hidden" role="status">{announcement}</p>
   <div class="library">
     {#if status === "loading"}
-      <p class="message">Loading the images…</p>
+      <p class="message" aria-hidden="true">Loading the images…</p>
     {:else if status === "failed"}
       <p class="message failed" role="alert">The image storage couldn't be reached. Try again in a minute.</p>
     {:else if images.length === 0}
-      <p class="message">No images yet. Upload one above.</p>
+      <p class="message" aria-hidden="true">No images yet.</p>
     {:else}
       <ul class="images">
         {#each images as image (image.url)}

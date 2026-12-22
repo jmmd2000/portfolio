@@ -1,9 +1,9 @@
 import { error, fail } from "@sveltejs/kit";
 import { z } from "zod";
 import { requireAdmin } from "$lib/server/auth/requireAdmin";
-import { createSocial, deleteSocial, moveSocial, updateSocial } from "$lib/server/content/socials";
+import { deleteSocial, moveSocial, saveSocials } from "$lib/server/content/socials";
 import { formText } from "$lib/server/formText";
-import { socialSchema } from "$lib/schemas/socials";
+import { socialSchema, type SocialInput } from "$lib/schemas/socials";
 import type { Actions } from "./$types";
 
 const idSchema = z.coerce.number().int().positive();
@@ -16,33 +16,46 @@ function socialID(values: Record<string, string>): number {
   return result.data;
 }
 
+interface SubmittedLinks {
+  changed: Map<number, SocialInput>;
+  added: SocialInput[];
+  /** What's wrong, by field name, like "url-3" */
+  errors: Record<string, string[]>;
+}
+
+/** Reads every link in the form. A saved link's fields end in its id, like "name-3", and a new one's in "new" and maybe more */
+function readLinks(values: Record<string, string>): SubmittedLinks {
+  const links: SubmittedLinks = { changed: new Map(), added: [], errors: {} };
+
+  for (const nameField of Object.keys(values).filter(field => field.startsWith("name-"))) {
+    const key = nameField.slice("name-".length);
+    const typed = { name: values[nameField], url: values[`url-${key}`] ?? "" };
+    const isNew = key.startsWith("new");
+    if (isNew && typed.name.trim() === "" && typed.url.trim() === "") continue;
+
+    const result = socialSchema.safeParse(typed);
+    if (!result.success) {
+      for (const [field, messages] of Object.entries(z.flattenError(result.error).fieldErrors)) links.errors[`${field}-${key}`] = messages;
+    } else if (isNew) {
+      links.added.push(result.data);
+    } else {
+      links.changed.set(socialID({ id: key }), result.data);
+    }
+  }
+  return links;
+}
+
 export const actions: Actions = {
-  add: async ({ request, locals }) => {
+  save: async ({ request, locals }) => {
     requireAdmin(locals);
 
     const values = formText(await request.formData());
-    const result = socialSchema.safeParse(values);
-    if (!result.success) {
-      return fail(400, { id: "new", values, errors: z.flattenError(result.error).fieldErrors });
-    }
+    const { changed, added, errors } = readLinks(values);
+    if (Object.keys(errors).length > 0) return fail(400, { values, errors });
 
-    await createSocial(result.data);
-    return { id: "new", message: `${result.data.name} added.` };
-  },
-
-  update: async ({ request, locals }) => {
-    requireAdmin(locals);
-
-    const values = formText(await request.formData());
-    const id = socialID(values);
-    const result = socialSchema.safeParse(values);
-    if (!result.success) {
-      return fail(400, { id, values, errors: z.flattenError(result.error).fieldErrors });
-    }
-
-    const updated = await updateSocial(id, result.data);
-    if (!updated) error(404, "No social link with that id");
-    return { id, message: `${updated.name} saved.` };
+    const saved = await saveSocials(changed, added);
+    if (!saved) error(404, "No social link with that id");
+    return {};
   },
 
   move: async ({ request, locals }) => {

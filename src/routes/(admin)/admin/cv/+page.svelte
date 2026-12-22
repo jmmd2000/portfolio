@@ -1,225 +1,154 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+  import AddLink from "$lib/components/admin/AddLink.svelte";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import Fold from "$lib/components/admin/Fold.svelte";
-  import ItemButtons from "$lib/components/admin/ItemButtons.svelte";
+  import { chooseItem, deletedRows, neighbourKey, type ItemRow } from "$lib/components/admin/itemChoice";
   import ItemForm from "$lib/components/admin/ItemForm.svelte";
-  import Button from "$lib/components/form/Button.svelte";
-  import type { Job, Qualification, SkillCategory } from "$lib/server/content/cv";
+  import ItemList from "$lib/components/admin/ItemList.svelte";
+  import ItemPanes from "$lib/components/admin/ItemPanes.svelte";
+  import { formDrafts } from "$lib/components/form/formDrafts.svelte";
   import type { PageProps } from "./$types";
+  import { jobValues, newJob, newQualification, newSkillCategory, qualificationValues, skillCategoryValues } from "./formValues";
   import JobFields from "./JobFields.svelte";
   import QualificationFields from "./QualificationFields.svelte";
   import SkillCategoryFields from "./SkillCategoryFields.svelte";
 
   let { data, form }: PageProps = $props();
 
-  const jobResult = $derived(form?.list === "jobs" ? form : undefined);
-  const addJobResult = $derived(jobResult?.id === "new" ? jobResult : undefined);
-  const skillResult = $derived(form?.list === "skills" ? form : undefined);
-  const addSkillResult = $derived(skillResult?.id === "new" ? skillResult : undefined);
-  const qualificationResult = $derived(form?.list === "qualifications" ? form : undefined);
-  const addQualificationResult = $derived(qualificationResult?.id === "new" ? qualificationResult : undefined);
+  const newKeys = ["job-new", "skill-new", "course-new"];
 
-  /** A saved job as the text its form shows */
-  function jobValues(job: Job): Record<string, string> {
-    return {
-      title: job.title,
-      company: job.company,
-      companyURL: job.companyURL ?? "",
-      location: job.location ?? "",
-      logoURL: job.logoURL,
-      startDate: job.startDate.slice(0, 7),
-      endDate: job.endDate?.slice(0, 7) ?? "",
-      bullets: job.bullets.join("\n"),
-      tags: job.tags.join("\n"),
-    };
+  /** The saved items of one kind, then any that were deleted somewhere else but still have unsaved text here */
+  function withDeleted(kind: string, saved: ItemRow[]): ItemRow[] {
+    return [...saved, ...deletedRows(kind, saved)];
   }
 
-  /** A saved skill category as the text its form shows */
-  function skillValues(category: SkillCategory): Record<string, string> {
-    return { category: category.category, items: category.items.join("\n") };
-  }
+  const jobRows = $derived(
+    withDeleted(
+      "job",
+      data.jobs.map(job => ({ key: `job-${job.id}`, id: job.id, title: job.title, below: job.company }))
+    )
+  );
+  const skillRows = $derived(
+    withDeleted(
+      "skill",
+      data.skillCategories.map(category => ({ key: `skill-${category.id}`, id: category.id, title: category.category }))
+    )
+  );
+  const courseRows = $derived(
+    withDeleted(
+      "course",
+      data.qualifications.map(course => ({ key: `course-${course.id}`, id: course.id, title: course.degree, below: course.institution }))
+    )
+  );
+  const rows = $derived([...jobRows, ...skillRows, ...courseRows]);
 
-  /** A saved qualification as the text its form shows */
-  function qualificationValues(qualification: Qualification): Record<string, string> {
-    return {
-      degree: qualification.degree,
-      institution: qualification.institution,
-      location: qualification.location ?? "",
-      grade: qualification.grade,
-      startYear: String(qualification.startYear),
-      endYear: String(qualification.endYear),
-    };
+  // The form that shows before one is picked. It stays the same when the first item moves
+  let fallbackKey = $state(untrack(() => rows[0]?.key));
+
+  const choice = $derived(
+    chooseItem(
+      page.url.searchParams.get("item") ?? form?.key ?? null,
+      rows.map(row => row.key),
+      newKeys,
+      fallbackKey
+    )
+  );
+  const result = $derived(form?.key === choice.key ? form : undefined);
+
+  const job = $derived(data.jobs.find(item => `job-${item.id}` === choice.key));
+  const skillCategory = $derived(data.skillCategories.find(item => `skill-${item.id}` === choice.key));
+  const course = $derived(data.qualifications.find(item => `course-${item.id}` === choice.key));
+
+  /** Goes back to the lists, with focus on the deleted item's neighbour */
+  async function leaveDeleted(kindRows: ItemRow[], newKey: string): Promise<void> {
+    const nextKey = neighbourKey(kindRows, choice.key) ?? newKey;
+    fallbackKey = nextKey;
+    await goto(resolve("/admin/cv"), { replaceState: true, noScroll: true, invalidateAll: true });
+    await tick();
+    document.getElementById(`row-${nextKey}`)?.focus();
   }
 </script>
 
+{#snippet list(name: string, rows: ItemRow[], add: { key: string; label: string }, moveAction?: string)}
+  <section>
+    <div class="head">
+      <h2 class="item-name">{name}</h2>
+      <AddLink id="row-{add.key}" href="?item={add.key}" label={add.label} unsaved={formDrafts.has(add.key)} />
+    </div>
+    <ItemList label={name} {rows} {choice} {moveAction} />
+  </section>
+{/snippet}
+
 <AdminPage title="CV" description="Edit the CV.">
-  <nav class="jump" aria-label="Sections">
-    <a href="#jobs">Jobs</a>
-    <a href="#skills">Skills</a>
-    <a href="#education">Education</a>
-  </nav>
+  <ItemPanes {choice} backLabel="CV">
+    {#snippet lists()}
+      {@render list("Jobs", jobRows, { key: "job-new", label: "Add job" })}
+      {@render list("Skills", skillRows, { key: "skill-new", label: "Add group" }, "?/moveSkillCategory")}
+      {@render list("Education", courseRows, { key: "course-new", label: "Add course" })}
+    {/snippet}
 
-  <!-- In each list, a result sent back without JavaScript goes to the form that was submitted -->
-  <section id="jobs">
-    <h2>Jobs</h2>
-    <p class="order">Newest first, by date.</p>
-
-    <ol class="items">
-      {#each data.jobs as job (job.id)}
-        {@const result = jobResult?.id === job.id ? jobResult : undefined}
-        <li>
-          <Fold name="{job.title} at {job.company}" open={result !== undefined}>
-            <ItemForm action="?/updateJob" legend="{job.title} at {job.company}" id={job.id} {result} hideLegend>
-              {#snippet children(errors)}
-                <JobFields values={result?.values ?? jobValues(job)} {errors} />
-              {/snippet}
-
-              {#snippet actions()}
-                <Button type="submit" variant="primary">Save</Button>
-              {/snippet}
-            </ItemForm>
-
-            {#snippet buttons()}
-              <ItemButtons id={job.id} name="{job.title} at {job.company}" deleteAction="?/deleteJob" />
-            {/snippet}
-          </Fold>
-        </li>
-      {/each}
-    </ol>
-
-    <Fold name="Add a job" add open={addJobResult !== undefined}>
-      <ItemForm action="?/addJob" legend="Add a job" resetOnSuccess result={addJobResult} hideLegend>
-        {#snippet children(errors)}
-          <JobFields values={addJobResult?.values ?? {}} {errors} />
-        {/snippet}
-
-        {#snippet actions()}
-          <Button type="submit" variant="primary">Add</Button>
-        {/snippet}
-      </ItemForm>
-    </Fold>
-  </section>
-
-  <section id="skills">
-    <h2>Skills</h2>
-    <p class="order">In the order shown on the CV.</p>
-
-    <ol class="items">
-      {#each data.skillCategories as category, index (category.id)}
-        {@const result = skillResult?.id === category.id ? skillResult : undefined}
-        <li>
-          <Fold name={category.category} open={result !== undefined}>
-            <ItemForm action="?/updateSkillCategory" legend={category.category} id={category.id} {result} hideLegend>
-              {#snippet children(errors)}
-                <SkillCategoryFields values={result?.values ?? skillValues(category)} {errors} />
-              {/snippet}
-
-              {#snippet actions()}
-                <Button type="submit" variant="primary">Save</Button>
-              {/snippet}
-            </ItemForm>
-
-            {#snippet buttons()}
-              <ItemButtons
-                id={category.id}
-                name={category.category}
-                deleteAction="?/deleteSkillCategory"
-                moveAction="?/moveSkillCategory"
-                first={index === 0}
-                last={index === data.skillCategories.length - 1}
-              />
-            {/snippet}
-          </Fold>
-        </li>
-      {/each}
-    </ol>
-
-    <Fold name="Add a skill category" add open={addSkillResult !== undefined}>
-      <ItemForm action="?/addSkillCategory" legend="Add a skill category" resetOnSuccess result={addSkillResult} hideLegend>
-        {#snippet children(errors)}
-          <SkillCategoryFields values={addSkillResult?.values ?? {}} {errors} />
-        {/snippet}
-
-        {#snippet actions()}
-          <Button type="submit" variant="primary">Add</Button>
-        {/snippet}
-      </ItemForm>
-    </Fold>
-  </section>
-
-  <section id="education">
-    <h2>Education</h2>
-    <p class="order">Newest first, by date.</p>
-
-    <ol class="items">
-      {#each data.qualifications as qualification (qualification.id)}
-        {@const result = qualificationResult?.id === qualification.id ? qualificationResult : undefined}
-        <li>
-          <Fold name={qualification.degree} open={result !== undefined}>
-            <ItemForm action="?/updateQualification" legend={qualification.degree} id={qualification.id} {result} hideLegend>
-              {#snippet children(errors)}
-                <QualificationFields values={result?.values ?? qualificationValues(qualification)} {errors} />
-              {/snippet}
-
-              {#snippet actions()}
-                <Button type="submit" variant="primary">Save</Button>
-              {/snippet}
-            </ItemForm>
-
-            {#snippet buttons()}
-              <ItemButtons id={qualification.id} name={qualification.degree} deleteAction="?/deleteQualification" />
-            {/snippet}
-          </Fold>
-        </li>
-      {/each}
-    </ol>
-
-    <Fold name="Add a qualification" add open={addQualificationResult !== undefined}>
-      <ItemForm action="?/addQualification" legend="Add a qualification" resetOnSuccess result={addQualificationResult} hideLegend>
-        {#snippet children(errors)}
-          <QualificationFields values={addQualificationResult?.values ?? {}} {errors} />
-        {/snippet}
-
-        {#snippet actions()}
-          <Button type="submit" variant="primary">Add</Button>
-        {/snippet}
-      </ItemForm>
-    </Fold>
-  </section>
+    <!-- Each item gets a new form. Unsaved text waits in formDrafts while another item is open -->
+    {#key choice.key}
+      {#if choice.key.startsWith("job-")}
+        <ItemForm
+          title={job?.title ?? "New job"}
+          draftKey={choice.key}
+          id={job?.id}
+          addAction="?/addJob"
+          updateAction="?/updateJob"
+          deleteAction="?/deleteJob"
+          saved={job ? jobValues(job) : choice.key === "job-new" ? newJob : undefined}
+          {result}
+          ondeleted={() => leaveDeleted(jobRows, "job-new")}
+        >
+          {#snippet children(itemForm)}<JobFields form={itemForm} />{/snippet}
+        </ItemForm>
+      {:else if choice.key.startsWith("skill-")}
+        <ItemForm
+          title={skillCategory?.category ?? "New group"}
+          draftKey={choice.key}
+          id={skillCategory?.id}
+          addAction="?/addSkillCategory"
+          updateAction="?/updateSkillCategory"
+          deleteAction="?/deleteSkillCategory"
+          saved={skillCategory ? skillCategoryValues(skillCategory) : choice.key === "skill-new" ? newSkillCategory : undefined}
+          {result}
+          ondeleted={() => leaveDeleted(skillRows, "skill-new")}
+        >
+          {#snippet children(itemForm)}<SkillCategoryFields form={itemForm} />{/snippet}
+        </ItemForm>
+      {:else}
+        <ItemForm
+          title={course?.degree ?? "New course"}
+          draftKey={choice.key}
+          id={course?.id}
+          addAction="?/addQualification"
+          updateAction="?/updateQualification"
+          deleteAction="?/deleteQualification"
+          saved={course ? qualificationValues(course) : choice.key === "course-new" ? newQualification : undefined}
+          {result}
+          ondeleted={() => leaveDeleted(courseRows, "course-new")}
+        >
+          {#snippet children(itemForm)}<QualificationFields form={itemForm} />{/snippet}
+        </ItemForm>
+      {/if}
+    {/key}
+  </ItemPanes>
 </AdminPage>
 
 <style>
-  .jump {
+  .head {
     display: flex;
-    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
     gap: var(--space-2);
-    font-weight: 700;
-  }
-
-  section {
-    display: grid;
-    gap: var(--space-2);
-    width: 100%;
-    scroll-margin-top: var(--space-3);
-  }
-
-  section + section {
-    margin-top: var(--space-3);
+    padding-left: var(--space-2);
   }
 
   h2 {
-    font-size: var(--type-medium);
-    font-weight: 900;
-  }
-
-  .order {
-    color: var(--muted);
-    font-size: var(--type-small);
-  }
-
-  .items {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    font-size: 1.375rem;
   }
 </style>
