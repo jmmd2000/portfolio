@@ -48,7 +48,7 @@
   /* Pulls the button's empty edge past the page edge, so its icon lines up with the content below */
   .theme {
     display: inline-flex;
-    margin-right: -0.5rem;
+    margin-right: -0.5625rem;
   }
 
   @media (hover: hover) {
@@ -59,11 +59,13 @@
 
   @media (hover: none) {
     a {
-      padding-block: var(--space-1);
+      /* The margin takes back the width, so the links are easier to tap and stay where they are */
+      margin-inline: -0.25rem;
+      padding: var(--space-1) 0.25rem;
     }
 
     .theme {
-      margin-right: -0.75rem;
+      margin-right: -0.8125rem;
     }
   }
 

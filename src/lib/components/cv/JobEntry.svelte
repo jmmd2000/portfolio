@@ -69,6 +69,11 @@
     font-weight: 700;
   }
 
+  /* As tall as its line, so it's easier to tap */
+  .where a {
+    display: inline-block;
+  }
+
   .tags {
     margin-top: var(--space-2);
     color: var(--muted);

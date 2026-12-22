@@ -88,7 +88,7 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    margin: -0.75rem;
+    margin: -0.75rem -0.8125rem -0.75rem -0.75rem;
     color: var(--muted);
     transition: color var(--duration-quick) var(--ease-out);
 
