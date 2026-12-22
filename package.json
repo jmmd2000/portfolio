@@ -31,7 +31,7 @@
     "create-admin": "tsx scripts/create-admin.ts",
     "reset-password": "tsx scripts/reset-password.ts",
     "spotify-token": "tsx scripts/spotify-token.ts",
-    "deadcode": "knip"
+    "deadcode": "NODE_ENV=test knip"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
