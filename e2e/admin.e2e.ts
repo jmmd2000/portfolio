@@ -18,6 +18,13 @@ test("a signed-out visitor can't reach the admin, or save anything in it", async
   const save = await request.post("/admin/socials?/add", { headers: { origin: baseURL ?? "" }, form: { name: "Spam", url: "https://example.com" }, maxRedirects: 0 });
   expect(save.status()).toBe(303);
   expect(save.headers()["location"]).toBe("/admin/login");
+
+  for (const encoded of ["/%61dmin/profile", "/admin/%70rofile"]) {
+    const answer = await request.get(encoded, { maxRedirects: 0 });
+    expect(answer.status(), encoded).toBe(303);
+    expect(answer.headers()["location"], encoded).toBe("/admin/login");
+  }
+  expect((await request.get("/api/%61dmin/images")).status()).toBe(401);
 });
 
 test("the admin can log in and out", async ({ page }) => {
@@ -34,12 +41,12 @@ test("the admin can log in and out", async ({ page }) => {
   await expect(page).toHaveURL("/admin/login");
 });
 
-test("after 5 failed logins, even the right password is refused", async ({ page }) => {
-  // Its own client IP, so this lockout can't affect the other tests
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.7" });
+test("after 5 failed logins from one IPv6 network, even the right password is refused", async ({ page }) => {
   await page.goto("/admin/login");
 
   for (let attempt = 0; attempt < 5; attempt++) {
+    // Every attempt comes from another address in the network, which no other test uses
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": `2001:db8:0:97::${attempt + 1}` });
     await page.getByLabel("Email").fill(adminEmail);
     await page.getByLabel("Password").fill("wrong-password");
     await page.getByRole("button", { name: "Log in" }).click();

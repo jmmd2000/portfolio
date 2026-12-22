@@ -3,14 +3,14 @@ import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "$lib/server/auth";
 import { loginLimiter } from "$lib/server/auth/loginLimiter";
+import { visitorAddress } from "$lib/server/visitors/visitorAddress";
 import type { Actions } from "./$types";
 
 const loginSchema = z.object({ email: z.email(), password: z.string().min(1) });
 
 export const actions: Actions = {
   default: async ({ request, getClientAddress }) => {
-    const clientAddress = getClientAddress();
-    const limit = loginLimiter.attempt(clientAddress);
+    const limit = loginLimiter.attempt(visitorAddress(getClientAddress()));
     if (!limit.allowed) {
       const minutes = Math.ceil(limit.retryAfterMs / 60_000);
       return fail(429, { email: "", message: `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` });

@@ -7,14 +7,16 @@ const title = requiredText("title", 120);
 const summary = requiredText("summary", 300);
 const slugMaxLength = 80;
 
+const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 const slug = z
   .string()
   .trim()
   .min(1, "Add a slug.")
   .max(slugMaxLength, `Keep the slug to ${slugMaxLength} characters or fewer.`)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens, like my-first-article.");
+  .regex(slugPattern, "Use lowercase letters, numbers and single hyphens, like my-first-article.");
 
-// Below the server's 512KB request limit, even when every character takes several bytes
+// Well below the server's 11 MB request limit, even when every character takes several bytes
 export const articleBody = z.string().max(100_000, "Keep the body to 100,000 characters or fewer.");
 
 /** The fields a new article needs. The rest are filled in on the article's own page */
@@ -31,6 +33,11 @@ export function articleSlugFrom(title: string): string {
   const fitting = slug.slice(0, slugMaxLength + 1);
   const lastHyphen = fitting.lastIndexOf("-");
   return lastHyphen > 0 ? fitting.slice(0, lastHyphen) : slug.slice(0, slugMaxLength);
+}
+
+/** Whether an address could be an article's. The database refuses to look up some that aren't, such as one with a null character */
+export function isArticleSlug(text: string): boolean {
+  return slugPattern.test(text);
 }
 
 export const slugTakenMessage = "Another article uses or used this slug.";

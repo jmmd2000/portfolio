@@ -11,7 +11,7 @@ type Database = PgDatabase<PostgresJsQueryResultHKT, Record<string, unknown>>;
 /**
  * better-auths settings, shared by the app and the admin scripts. There is one admin and no email,
  * so signup is off and nothing is ever sent. better-auths own rate limiter is off because login
- * uses the shared rate limiter instead, keyed on the same client IP as everything else.
+ * uses the shared rate limiter instead, keyed on the same visitor address as everything else.
  */
 export function authOptions(database: Database) {
   return {

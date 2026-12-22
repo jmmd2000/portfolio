@@ -14,7 +14,8 @@ const nameSchema = z.string().min(1);
 async function listImagesOrNull(): Promise<StoredImage[] | null> {
   try {
     return await listImages();
-  } catch {
+  } catch (cause) {
+    console.error("Listing the images failed:", cause);
     return null;
   }
 }
@@ -45,7 +46,8 @@ export const actions: Actions = {
 
     try {
       await deleteImage(result.data);
-    } catch {
+    } catch (cause) {
+      console.error("Deleting an image failed:", cause);
       return fail(502, { problem: storageFailedMessage });
     }
     return { message: `${result.data} deleted. Cloudflare can keep showing it for a while from its cache.` };

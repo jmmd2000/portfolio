@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reportServerError } from "$lib/server/errorReporting";
 import { createSpotifyClient } from "./spotifyClient";
+
+vi.mock("$lib/server/errorReporting", () => ({ reportServerError: vi.fn() }));
 
 const album = {
   id: "7EJ0OT5ZqybXxcYRa6mccM",
@@ -67,6 +70,7 @@ function clientFor(spotify: FakeSpotify) {
 }
 
 beforeEach(() => {
+  vi.mocked(reportServerError).mockClear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-22T12:00:00Z"));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -155,6 +159,36 @@ describe("getNowPlaying", () => {
     await client.getNowPlaying();
 
     expect(spotify.tokenRequests.map(request => request.get("refresh_token"))).toEqual(["refresh-1", "refresh-2"]);
+  });
+
+  it("reports a refused refresh token once, until a refresh works again", async () => {
+    const spotify = fakeSpotify();
+    const client = clientFor(spotify);
+    const refused = () => Response.json({ error: "invalid_grant" }, { status: 400 });
+
+    spotify.tokenResponse = refused;
+    await client.getNowPlaying();
+    vi.advanceTimersByTime(30_000);
+    await client.getNowPlaying();
+    expect(reportServerError).toHaveBeenCalledTimes(1);
+
+    spotify.tokenResponse = () => Response.json({ access_token: "access", expires_in: 60 });
+    vi.advanceTimersByTime(30_000);
+    await client.getNowPlaying();
+    spotify.tokenResponse = refused;
+    vi.advanceTimersByTime(30_000);
+    await client.getNowPlaying();
+    expect(reportServerError).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't report a refresh that fails because Spotify is down", async () => {
+    const spotify = fakeSpotify();
+    spotify.tokenResponse = () => new Response(null, { status: 503 });
+
+    await clientFor(spotify).getNowPlaying();
+
+    expect(spotify.tokenRequests).toHaveLength(1);
+    expect(reportServerError).not.toHaveBeenCalled();
   });
 });
 

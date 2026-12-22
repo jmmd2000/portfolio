@@ -71,6 +71,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      # Traefik sends nobody to the site until it is healthy, so a new container is checked every second as it starts
+      start_period: 30s
+      start_interval: 1s
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web_proxy"
