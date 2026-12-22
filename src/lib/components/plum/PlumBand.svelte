@@ -133,12 +133,8 @@
     return latest ? Math.round(latest.stats[actionStats[action]]) : 0;
   }
 
-  /** The line under an action's name: its level, and how long until it can be done again */
-  function actionNote(action: PlumAction): string {
-    const level = `${statNames[actionStats[action]]} ${statLevel(action)}%`;
-    const seconds = secondsLeft(action);
-    if (seconds > 0) return `${level}, again in ${seconds}s`;
-    return level;
+  function canDo(action: PlumAction): boolean {
+    return ready && latest !== null && !busy && !out && secondsLeft(action) === 0;
   }
 
   const throwsNote = $derived.by(() => {
@@ -232,6 +228,8 @@
   }
 
   async function doAction(action: PlumAction): Promise<void> {
+    if (!canDo(action)) return;
+
     busy = true;
     try {
       const response = await fetch("/api/plum", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
@@ -342,6 +340,7 @@
 
   /** Lets her out to chase her ball, waking her first if she's asleep, or calls her back once she's out. She stays in with reduced motion */
   async function toggleOut(): Promise<void> {
+    if (busy) return;
     if (out) {
       chase?.callBack(penX());
       return;
@@ -406,6 +405,10 @@
     gaze = gazeAt(event.clientX - faceX, event.clientY - faceY, yardBox.width * 0.25);
   }
 
+  function lookAway(): void {
+    gaze = null;
+  }
+
   onMount(() => {
     reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     ready = true;
@@ -424,6 +427,8 @@
       if (!document.hidden) void check();
     }
     document.addEventListener("visibilitychange", checkWhenShown);
+    // The pointer can leave the page straight from the band, and then no more moves arrive
+    document.documentElement.addEventListener("pointerleave", lookAway);
 
     return () => {
       clearInterval(clock);
@@ -434,6 +439,7 @@
       clearTimeout(blinkTimer);
       clearTimeout(messageTimer);
       document.removeEventListener("visibilitychange", checkWhenShown);
+      document.documentElement.removeEventListener("pointerleave", lookAway);
     };
   });
 </script>
@@ -462,16 +468,20 @@
         <div class="shutter" bind:this={shutter} aria-hidden="true"></div>
       </div>
       <div class="controls">
+        <!-- Unavailable for a moment is aria-disabled, because a disabled button loses keyboard focus -->
         {#each plumActions as action (action)}
-          <button type="button" class="control" disabled={!ready || !latest || busy || out || secondsLeft(action) > 0} onclick={() => doAction(action)}>
+          <button type="button" class="control" disabled={!ready || !latest} aria-disabled={!canDo(action)} onclick={() => doAction(action)}>
             <span class="control-name">{actionNames[action]}</span>
             {#if latest}
               <span class="meter" aria-hidden="true"><span style:transform="scaleX({statLevel(action) / 100})"></span></span>
-              <span class="note">{actionNote(action)}</span>
+              <span class="note">
+                {statNames[actionStats[action]]}
+                {statLevel(action)}%{#if secondsLeft(action) > 0}, <span class="wait">again in {secondsLeft(action)}s</span>{/if}
+              </span>
             {/if}
           </button>
         {/each}
-        <button type="button" class="control out" disabled={!ready || !latest || busy} onclick={toggleOut}>
+        <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={toggleOut}>
           <span class="control-name">{out ? "Call her back" : "Throw her ball"}</span>
           {#if latest}<span class="note">{throwsNote}</span>{/if}
         </button>
@@ -496,7 +506,8 @@
   .plum {
     --ink: oklch(0.16 0.01 40);
     --paper: oklch(0.965 0.004 80);
-    --red: oklch(0.6 0.21 32);
+    /* A step lighter than the light theme's red, so small ink text on it passes 4.5:1 */
+    --red: oklch(0.61 0.21 32);
     --rule-row: 2px solid var(--ink);
 
     padding: var(--space-3) var(--page-padding) var(--space-5);
@@ -579,6 +590,7 @@
   .controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 2px;
   }
 
@@ -602,10 +614,11 @@
       outline-offset: -6px;
     }
 
-    &:disabled {
+    &[aria-disabled="true"] {
       cursor: default;
 
-      > * {
+      /* The note keeps its full contrast, because it says how long the wait is */
+      > :not(.note) {
         opacity: 0.5;
       }
     }
@@ -647,6 +660,10 @@
     font-weight: 700;
   }
 
+  .wait {
+    white-space: nowrap;
+  }
+
   .under {
     display: flex;
     flex-wrap: wrap;
@@ -682,7 +699,7 @@
   }
 
   @media (hover: hover) {
-    .control:not(.out):hover:not(:disabled) {
+    .control:not(.out):hover:not([aria-disabled="true"]) {
       background: var(--ink);
       color: var(--paper);
 
@@ -695,7 +712,7 @@
       }
     }
 
-    .out:hover:not(:disabled) {
+    .out:hover:not([aria-disabled="true"]) {
       background: var(--paper);
       color: var(--ink);
     }
@@ -705,7 +722,7 @@
     }
   }
 
-  .control:not(.out):active:not(:disabled) {
+  .control:not(.out):active:not([aria-disabled="true"]) {
     background: var(--paper);
     color: var(--ink);
 
@@ -718,14 +735,21 @@
     }
   }
 
-  .out:active:not(:disabled) {
+  .out:active:not([aria-disabled="true"]) {
     background: var(--red);
     color: var(--ink);
   }
 
-  .control:active:not(:disabled) > *,
+  .control:active:not([aria-disabled="true"]) > *,
   .photo-toggle:active:not(:disabled) {
     translate: 0 2px;
+  }
+
+  /* The wait doesn't fit beside the level here, so its line is always kept and nothing moves when a wait starts or ends */
+  @media (max-width: 54rem) {
+    .control:not(.out) .note {
+      min-height: 2lh;
+    }
   }
 
   @media (max-width: 47.5rem) {
@@ -743,8 +767,30 @@
       min-height: 13rem;
     }
 
+    .control {
+      padding-inline: 0.75rem;
+    }
+
     .control-name {
       font-size: 1.5rem;
+    }
+
+    /* Room for the longest message, so a short one takes the same space */
+    .message {
+      flex-basis: 100%;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    /* Small enough for every mood to fit on one line */
+    .mood {
+      font-size: 1.5rem;
+    }
+
+    /* "Throw her ball" takes two lines here and "Call her back" may take one */
+    .out .control-name {
+      min-height: 2lh;
     }
   }
 </style>
