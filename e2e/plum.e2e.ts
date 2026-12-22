@@ -150,7 +150,7 @@ test.describe("with reduced motion", () => {
     const sprite = band(page).getByRole("img", { name: "Plum, purring" });
     await expect(sprite).toBeVisible();
 
-    // Notes every frame shown for a second, long enough for the purring sprite's three frames to play if it moved
+    // Notes every frame shown for a second, long enough for the purring sprite to show several frames if it moved
     const framesShown = await sprite.evaluate(
       element =>
         new Promise<string[]>(resolve => {

@@ -42,9 +42,10 @@ export const penSprites: Record<PenSprite, SpriteSheet> = {
   watching: sheet(watching, Array(9).fill(1000)),
   // Her eyes half shut, then shut, for each way she looks in turn. The site picks the frame
   watchingBlink: sheet(watchingBlink, Array(18).fill(100)),
-  eating: sheet(eating, [260, 260, 260]),
-  purring: sheet(purring, [240, 240, 240]),
-  playing: sheet(playing, [200, 160, 200, 260]),
+  // Her face in the bowl for three frames, then up to chew
+  eating: sheet(eating, [240, 200, 200, 240, 180, 180]),
+  purring: sheet(purring, Array(6).fill(200)),
+  playing: sheet(playing, [260, 130, 150, 200]),
   hungry: sheet(hungry, [1000]),
   full: sheet(full, [1000]),
   // Breathing out, then in
@@ -55,7 +56,7 @@ export const penSprites: Record<PenSprite, SpriteSheet> = {
   // Her eyes half shut, shut, half shut, then open. The site picks the frame
   blink: sheet(blink, [70, 110, 70, 100]),
   earTwitch: sheet(earTwitch, [120, 100, 160, 100]),
-  tailFlick: sheet(tailFlick, [120, 160, 140, 100]),
+  tailFlick: sheet(tailFlick, [120, 160, 110, 140, 100]),
   pawLick: sheet(pawLick, [200, 200, 260, 180, 260, 180, 260, 200, 200, 100]),
   // Just her bowl, for while she's out of her pen
   empty: sheet(empty, [1000]),

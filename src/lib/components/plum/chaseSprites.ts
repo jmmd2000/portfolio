@@ -15,10 +15,12 @@ function sheet(src: string, durations: number[]): SpriteSheet {
 /** Plum side on and facing right, for when she's out of her pen. She's mirrored to face left */
 export const chaseSprites: Record<ChaseSprite, SpriteSheet> = {
   run: sheet(run, Array(8).fill(70)),
-  walk: sheet(walk, Array(8).fill(110)),
+  // A paw on the ground goes back 9 pixels in 4 frames, so at her walking speed it stays where it landed
+  walk: sheet(walk, Array(8).fill(50)),
   jump: sheet(jump, [140, 90, 120, 100, 180]),
   pounce: sheet(pounce, [240, 240, 90, 320]),
-  sit: sheet(sit, [1400, 260]),
+  // She breathes, flicks her tail, blinks slowly and turns an ear
+  sit: sheet(sit, [1500, 1100, 900, 150, 170, 150, 900, 220, 620, 220, 1100, 130]),
 };
 
 /** The ball, its seam turning a little in each frame. The site picks the frame from how far it has rolled */
