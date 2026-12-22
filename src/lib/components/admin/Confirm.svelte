@@ -116,6 +116,12 @@
     }
   }
 
+  /* With a note, there's only room for one line of the name */
+  .question:has(.note) p {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
   .answers {
     display: flex;
     gap: var(--space-1);
