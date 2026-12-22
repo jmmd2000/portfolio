@@ -12,7 +12,7 @@
 <div class="entries">
   {#each qualifications as qualification (qualification.id)}
     <CVEntry period="{qualification.startYear} to {qualification.endYear}" place={qualification.location}>
-      <h3>{qualification.degree}</h3>
+      <h3 class="item-name">{qualification.degree}</h3>
       <p class="where">{qualification.institution}</p>
       <p class="grade">{qualification.grade}</p>
     </CVEntry>
@@ -22,11 +22,6 @@
 <style>
   .entries > :global(* + *) {
     border-top: var(--rule-row);
-  }
-
-  h3 {
-    font-size: var(--type-medium);
-    font-weight: 900;
   }
 
   .where {

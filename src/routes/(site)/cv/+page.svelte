@@ -44,9 +44,13 @@
 
 <style>
   .cv-section {
-    padding: var(--space-3) var(--page-padding) var(--space-5);
+    padding: var(--space-4) var(--page-padding);
     border-bottom: var(--rule-section);
     scroll-margin-top: var(--space-3);
+
+    &:last-of-type {
+      border-bottom: none;
+    }
   }
 
   h2 {

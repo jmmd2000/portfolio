@@ -20,7 +20,7 @@
   {#each projects as project (project.id)}
     {@const url = linkFor(project)}
     <CVEntry period={project.year === null ? "" : String(project.year)} place={url === null ? null : linkText(url)} placeURL={url}>
-      <h3>{project.title}</h3>
+      <h3 class="item-name">{project.title}</h3>
       {#if project.highlights.length > 0}
         <BulletList items={project.highlights} />
       {:else}
@@ -36,11 +36,6 @@
 <style>
   .entries > :global(* + *) {
     border-top: var(--rule-row);
-  }
-
-  h3 {
-    font-size: var(--type-medium);
-    font-weight: 900;
   }
 
   .description {

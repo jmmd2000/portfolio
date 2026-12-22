@@ -24,7 +24,7 @@
       {/if}
     </span>
   {/snippet}
-  <h3>{job.title}</h3>
+  <h3 class="item-name">{job.title}</h3>
   <p class="where">
     {#if job.companyURL}
       <a href={job.companyURL} rel="external">{job.company}</a>
@@ -61,11 +61,6 @@
     color: oklch(0.16 0.01 40);
     font-family: var(--font-display);
     font-size: var(--type-label);
-    font-weight: 900;
-  }
-
-  h3 {
-    font-size: var(--type-medium);
     font-weight: 900;
   }
 
