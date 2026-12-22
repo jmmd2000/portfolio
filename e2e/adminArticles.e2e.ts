@@ -7,7 +7,7 @@ test("a new article is a draft that stays off the site", async ({ page, request 
   await logIn(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Articles" }).click();
 
-  const add = page.getByRole("group", { name: "Add an article" });
+  const add = page.getByRole("form", { name: "New article" });
   await add.getByLabel("Title").fill("How the sand falls");
   await add.getByLabel("Slug").fill("how-the-sand-falls");
   await add.getByLabel("Summary").fill("One rule per material.");
@@ -44,7 +44,7 @@ test("a new article's slug follows its title until the slug is typed by hand", a
   await page.goto("/admin/articles");
   // The slug only follows the title once the page's script has loaded
   await page.waitForLoadState("networkidle");
-  const add = page.getByRole("group", { name: "Add an article" });
+  const add = page.getByRole("form", { name: "New article" });
 
   await add.getByLabel("Title").fill("How the Sand Falls!");
   await expect(add.getByLabel("Slug")).toHaveValue("how-the-sand-falls");
@@ -60,7 +60,7 @@ test("without JavaScript, a new article with a blank slug gets one from its titl
   // Blocking the app's JavaScript makes the form submit as plain HTML
   await page.route("**/_app/**/*.js", route => route.abort());
   await page.goto("/admin/articles");
-  const add = page.getByRole("group", { name: "Add an article" });
+  const add = page.getByRole("form", { name: "New article" });
 
   await add.getByLabel("Title").fill("How the Sand Falls");
   await add.getByLabel("Summary").fill("One rule per material.");
@@ -75,7 +75,7 @@ test("a slug another article uses is reported on the field", async ({ page }) =>
   await logIn(page);
   await page.goto("/admin/articles");
 
-  const add = page.getByRole("group", { name: "Add an article" });
+  const add = page.getByRole("form", { name: "New article" });
   await add.getByLabel("Title").fill("Another");
   await add.getByLabel("Slug").fill("taken");
   await add.getByLabel("Summary").fill("Clashes.");
@@ -110,11 +110,11 @@ test("deleting an article asks first, then removes it from the admin and the sit
 
   await page.locator("summary", { hasText: "Delete" }).click();
   await page.getByRole("button", { name: "Keep" }).click();
-  await expect(page.getByRole("button", { name: "Delete How the sand falls" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Yes, delete How the sand falls" })).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How the sand falls");
 
   await page.locator("summary", { hasText: "Delete" }).click();
-  await page.getByRole("button", { name: "Delete How the sand falls" }).click();
+  await page.getByRole("button", { name: "Yes, delete How the sand falls" }).click();
 
   await expect(page).toHaveURL("/admin/articles");
   await expect(page.getByRole("link", { name: "How the sand falls" })).toHaveCount(0);
@@ -130,7 +130,7 @@ test("Escape closes the delete question, and the Insert panel", async ({ page })
 
   await page.locator("summary", { hasText: "Delete" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Delete How the sand falls" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Yes, delete How the sand falls" })).toBeHidden();
 
   await page.locator("summary", { hasText: "Insert" }).click();
   await expect(page.getByRole("heading", { name: "Insert" })).toBeVisible();

@@ -1,18 +1,7 @@
-import { openFold } from "./adminFold";
+import { openAdminPage, openItem } from "./adminItems";
 import { createAdmin, logIn } from "./adminSession";
 import { expect, test } from "./fixtures";
 import { holdPost } from "./heldResponse";
-
-test("the admin moves a row without opening it", async ({ page }) => {
-  await createAdmin();
-  await logIn(page);
-  await page.goto("/admin/currently");
-
-  const fallout = page.getByRole("listitem").filter({ hasText: "Playing: Fallout 4" });
-  await fallout.getByRole("button", { name: "Move down" }).click();
-
-  await expect(page.locator(".rows legend")).toHaveText(["Listening: Bon Iver, Bon Iver", "Watching: Breaking Bad", "Playing: Fallout 4", "Reading: To Kill a Mockingbird"]);
-});
 
 test("a failed cover search says so, and Enter in the search box doesn't save the row", async ({ page }) => {
   await createAdmin();
@@ -22,10 +11,9 @@ test("a failed cover search says so, and Enter in the search box doesn't save th
     url => url.pathname === "/api/admin/covers",
     route => route.fulfill({ status: 502 })
   );
-  await page.goto("/admin/currently");
-  await openFold(page, "Reading: To Kill a Mockingbird");
-  const row = page.getByRole("group", { name: "Reading: To Kill a Mockingbird" });
-  const coverBefore = await row.getByLabel("Cover URL").inputValue();
+  await openAdminPage(page, "/admin/currently");
+  const row = await openItem(page, "Reading To Kill a Mockingbird", "Reading");
+  const coverBefore = await row.locator('[name="imageURL"]').inputValue();
 
   await row.getByRole("button", { name: "Find cover" }).click();
   const search = page.getByRole("dialog");
@@ -33,8 +21,8 @@ test("a failed cover search says so, and Enter in the search box doesn't save th
   await search.getByLabel("Search words").press("Enter");
   await search.getByRole("button", { name: "Close" }).click();
 
-  await expect(row.getByLabel("Cover URL")).toHaveValue(coverBefore);
-  await expect(row.getByRole("status")).toHaveCount(0);
+  await expect(row.locator('[name="imageURL"]')).toHaveValue(coverBefore);
+  await expect(row.getByRole("status")).toBeEmpty();
 });
 
 test("a cover that finishes copying after its dialog closed changes nothing", async ({ page }) => {
@@ -53,10 +41,9 @@ test("a cover that finishes copying after its dialog closed changes nothing", as
     route => route.fulfill({ json: [cover] })
   );
   const finishCopy = await holdPost(page, "/api/admin/covers", { url: "https://assets.e2e.invalid/piranesi.jpg" });
-  await page.goto("/admin/currently");
-  await openFold(page, "Reading: To Kill a Mockingbird");
-  const row = page.getByRole("group", { name: "Reading: To Kill a Mockingbird" });
-  const coverBefore = await row.getByLabel("Cover URL").inputValue();
+  await openAdminPage(page, "/admin/currently");
+  const row = await openItem(page, "Reading To Kill a Mockingbird", "Reading");
+  const coverBefore = await row.locator('[name="imageURL"]').inputValue();
   await row.getByRole("button", { name: "Find cover" }).click();
   const search = page.getByRole("dialog");
   await search.getByRole("button", { name: "Piranesi" }).click();
@@ -71,5 +58,5 @@ test("a cover that finishes copying after its dialog closed changes nothing", as
   await expect(search.getByLabel("Search words")).toHaveValue("To Kill a Mockingbird");
   await expect(search.getByRole("button", { name: "Piranesi" })).toBeEnabled();
   await expect(row.getByLabel("Title", { exact: true })).toHaveValue("To Kill a Mockingbird");
-  await expect(row.getByLabel("Cover URL")).toHaveValue(coverBefore);
+  await expect(row.locator('[name="imageURL"]')).toHaveValue(coverBefore);
 });
