@@ -22,28 +22,42 @@ const albumSearchSchema = z.object({
 });
 
 const albumSchema = z.object({
-  id: z.string().min(1),
   name: z.string().min(1),
   release_date: z.string().regex(/^\d{4}/),
   artists: z.array(z.object({ name: z.string() })),
   images: z.array(imageSchema),
 });
 
-/** An album's details from Spotify, as an article's album card shows them */
-export interface SpotifyAlbum {
+const trackSchema = z.object({
+  name: z.string().min(1),
+  artists: z.array(z.object({ name: z.string() })),
+  album: albumSchema.pick({ name: true, release_date: true, images: true }),
+});
+
+/** What a tag in an article can point at, in the words Spotify's links and URIs use. A track is a song */
+export type SpotifyKind = "album" | "track";
+
+export interface SpotifyReference {
+  kind: SpotifyKind;
   id: string;
+}
+
+/** A song's or an album's details from Spotify, as its card in an article shows them */
+export interface SpotifyItem {
   name: string;
   artists: string[];
+  /** The album a song is on, or null for an album */
+  albumName: string | null;
   releaseYear: number;
-  /** The 300px cover, or null when the album has none */
+  /** The 300px cover, or null when there isn't one */
   coverURL: string | null;
 }
 
-/** What's known about an album in an article: its details, that Spotify has no such album, or that Spotify couldn't be asked */
-export type AlbumLookup = { status: "found"; album: SpotifyAlbum } | { status: "unknown" } | { status: "unreachable" };
+/** What's known about a song or album in an article: its details, that Spotify doesn't have it, or that Spotify couldn't be asked */
+export type SpotifyLookup = { status: "found"; item: SpotifyItem } | { status: "unknown" } | { status: "unreachable" };
 
-const albumIDPattern = /^[0-9A-Za-z]{22}$/;
-const albumLinkPattern = /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?album\/([0-9A-Za-z]{22})(?:[/?#].*)?$/;
+const idPattern = /^[0-9A-Za-z]{22}$/;
+const linkPattern = /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?(album|track)\/([0-9A-Za-z]{22})(?:[/?#].*)?$/;
 
 /** The largest image, and the smallest one that's at least 300px wide. Null when there are no images */
 function pickCovers(images: SpotifyImage[]): { largest: SpotifyImage; thumbnail: SpotifyImage } | null {
@@ -76,24 +90,43 @@ export function parseAlbums(body: unknown): CoverResult[] {
 }
 
 /** One album from Spotify's album endpoint. Throws when the answer isn't an album */
-export function parseAlbum(body: unknown): SpotifyAlbum {
+export function parseAlbum(body: unknown): SpotifyItem {
   const album = albumSchema.parse(body);
   return {
-    id: album.id,
     name: album.name,
     artists: album.artists.map(artist => artist.name),
+    albumName: null,
     releaseYear: Number(album.release_date.slice(0, 4)),
     coverURL: pickCovers(album.images)?.thumbnail.url ?? null,
   };
 }
 
-/**
- * The album ID in an album tag's value, which can be the ID itself or a Spotify album link. Anything after the ID
- * in a link, such as a share code, is ignored. Null when the value is neither.
- */
-export function parseAlbumReference(value: string): string | null {
-  const trimmed = value.trim();
-  if (albumIDPattern.test(trimmed)) return trimmed;
+/** One song from Spotify's track endpoint, with its album's year and cover. Throws when the answer isn't a song */
+export function parseTrack(body: unknown): SpotifyItem {
+  const track = trackSchema.parse(body);
+  return {
+    name: track.name,
+    artists: track.artists.map(artist => artist.name),
+    albumName: track.album.name,
+    releaseYear: Number(track.album.release_date.slice(0, 4)),
+    coverURL: pickCovers(track.album.images)?.thumbnail.url ?? null,
+  };
+}
 
-  return albumLinkPattern.exec(trimmed)?.[1] ?? null;
+/**
+ * The song or album in a tag's value, which can be the ID itself or a Spotify link. Anything after the ID in a link,
+ * such as a share code, is ignored. Null when the value is neither, or links to the other kind.
+ */
+export function parseSpotifyReference(kind: SpotifyKind, value: string): SpotifyReference | null {
+  const trimmed = value.trim();
+  if (idPattern.test(trimmed)) return { kind, id: trimmed };
+
+  const link = linkPattern.exec(trimmed);
+  if (!link || link[1] !== kind) return null;
+  return { kind, id: link[2] };
+}
+
+/** Spotify's own name for a song or album, such as "spotify:track:4fbvXwMTXPWaFyaMWUm9CR" */
+export function spotifyURI({ kind, id }: SpotifyReference): string {
+  return `spotify:${kind}:${id}`;
 }

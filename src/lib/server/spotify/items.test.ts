@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAlbum, parseAlbumReference, parseAlbums } from "./albums";
+import { parseAlbum, parseAlbums, parseSpotifyReference, parseTrack } from "./items";
 
 function images(...widths: number[]) {
   return widths.map(width => ({ url: `https://i.scdn.co/image/${width}`, width, height: width }));
@@ -38,7 +38,6 @@ describe("parseAlbums", () => {
 
 describe("parseAlbum", () => {
   const album = {
-    id: "7EJ0OT5ZqybXxcYRa6mccM",
     name: "For Emma, Forever Ago",
     release_date: "2008-02-19",
     artists: [{ name: "Bon Iver" }],
@@ -47,9 +46,9 @@ describe("parseAlbum", () => {
 
   it("keeps the name, every artist, the year and the 300px cover", () => {
     expect(parseAlbum(album)).toEqual({
-      id: "7EJ0OT5ZqybXxcYRa6mccM",
       name: "For Emma, Forever Ago",
       artists: ["Bon Iver"],
+      albumName: null,
       releaseYear: 2008,
       coverURL: "https://i.scdn.co/image/300",
     });
@@ -68,7 +67,25 @@ describe("parseAlbum", () => {
   });
 });
 
-describe("parseAlbumReference", () => {
+describe("parseTrack", () => {
+  it("keeps the name, every artist, and the album's name, year and 300px cover", () => {
+    const track = {
+      name: "Holocene",
+      artists: [{ name: "Bon Iver" }, { name: "S. Carey" }],
+      album: { name: "Bon Iver, Bon Iver", release_date: "2011-06-21", images: images(640, 300, 64) },
+    };
+
+    expect(parseTrack(track)).toEqual({
+      name: "Holocene",
+      artists: ["Bon Iver", "S. Carey"],
+      albumName: "Bon Iver, Bon Iver",
+      releaseYear: 2011,
+      coverURL: "https://i.scdn.co/image/300",
+    });
+  });
+});
+
+describe("parseSpotifyReference", () => {
   const id = "7EJ0OT5ZqybXxcYRa6mccM";
 
   it.each([
@@ -79,7 +96,7 @@ describe("parseAlbumReference", () => {
     ["a link with a language part", `https://open.spotify.com/intl-de/album/${id}`],
     ["a link without https://", `open.spotify.com/album/${id}`],
   ])("reads the ID from %s", (_, value) => {
-    expect(parseAlbumReference(value)).toBe(id);
+    expect(parseSpotifyReference("album", value)).toEqual({ kind: "album", id });
   });
 
   it.each([
@@ -87,10 +104,18 @@ describe("parseAlbumReference", () => {
     ["the placeholder", "ID"],
     ["an ID that's one letter short", id.slice(1)],
     ["an ID with a symbol in it", `${id.slice(1)}-`],
-    ["a track link", `https://open.spotify.com/track/${id}`],
     ["another site's link", `https://example.com/album/${id}`],
     ["a link with more after the ID", `https://open.spotify.com/album/${id}extra`],
   ])("gives null for %s", (_, value) => {
-    expect(parseAlbumReference(value)).toBeNull();
+    expect(parseSpotifyReference("album", value)).toBeNull();
+  });
+
+  it("only reads a link of the kind that was asked for", () => {
+    const albumLink = `https://open.spotify.com/album/${id}`;
+    const trackLink = `https://open.spotify.com/track/${id}`;
+
+    expect(parseSpotifyReference("track", trackLink)).toEqual({ kind: "track", id });
+    expect(parseSpotifyReference("track", albumLink)).toBeNull();
+    expect(parseSpotifyReference("album", trackLink)).toBeNull();
   });
 });

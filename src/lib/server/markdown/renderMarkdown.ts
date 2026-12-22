@@ -1,11 +1,11 @@
 import { Marked, type Token, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
 import type { ImageSize } from "$lib/images/resize";
-import type { AlbumLookup } from "$lib/server/spotify/albums";
+import type { SpotifyLookup, SpotifyReference } from "$lib/server/spotify/items";
 import { slugify } from "$lib/slugify";
-import { albumIDsIn, replaceAlbumTags } from "./albumCards";
 import { renderChartBlock } from "./chartBlocks";
 import { createCodeBlockRenderer, escapeHTML } from "./highlightCode";
+import { replaceSpotifyTags, spotifyReferencesIn } from "./spotifyCards";
 
 const siteHost = "jamesmddoyle.com";
 
@@ -44,11 +44,11 @@ const allowedTags = [
 ];
 
 interface RenderOptions {
-  /** Finds the albums in the article. Without it, each album shows a card with only its link */
-  lookUpAlbums?: (ids: string[]) => Promise<Map<string, AlbumLookup>>;
+  /** Finds the songs and albums in the article, by their Spotify URIs. Without it, each one shows a card with only its link */
+  lookUpSpotifyItems?: (references: SpotifyReference[]) => Promise<Map<string, SpotifyLookup>>;
   /** Finds the sizes of the article's images, so the page holds their space. An image without one gets no size */
   lookUpImageSizes?: (urls: string[]) => Promise<Map<string, ImageSize>>;
-  /** Adds a note where an album tag can't be shown, for the editor */
+  /** Adds a note where a song or album tag can't be shown, for the editor */
   showProblems?: boolean;
 }
 
@@ -120,13 +120,13 @@ function isHTTPSImage(src: string | undefined): boolean {
  * Turns an article's markdown into HTML. marked does not sanitise, so sanitize-html runs last over everything with a
  * strict allowlist. Headings get ids from their text and link to themselves, links keep only safe addresses, images
  * only load over https, and code blocks are highlighted. An image alone on its line links to its own file, so it can
- * be enlarged, and its title becomes a caption. A tag outside the allowlist shows as text. Album tags become album
- * cards, and chart blocks become chart placeholders, which go through the same sanitising as the rest.
+ * be enlarged, and its title becomes a caption. A tag outside the allowlist shows as text. Song and album
+ * tags become cards, and chart blocks become chart placeholders, which go through the same sanitising as the rest.
  */
 export async function renderMarkdown(markdown: string, options: RenderOptions = {}): Promise<string> {
-  const { lookUpAlbums, lookUpImageSizes, showProblems = false } = options;
+  const { lookUpSpotifyItems, lookUpImageSizes, showProblems = false } = options;
   const renderCodeBlock = await createCodeBlockRenderer();
-  let albumLookups = new Map<string, AlbumLookup>();
+  let spotifyLookups = new Map<string, SpotifyLookup>();
   let imageSizes = new Map<string, ImageSize>();
   // The ids this render made, so a hand-written id in raw HTML can be told apart and dropped
   const headingIDs = new Set<string>();
@@ -170,7 +170,7 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
         return image.title ? `<figure>${link}<figcaption>${escapeHTML(image.title)}</figcaption></figure>\n` : `<p>${link}</p>\n`;
       },
       html({ text }: Tokens.HTML | Tokens.Tag): string {
-        return showForbiddenTags(replaceAlbumTags(text, albumLookups, showProblems));
+        return showForbiddenTags(replaceSpotifyTags(text, spotifyLookups, showProblems));
       },
       checkbox({ checked }: Tokens.Checkbox): string {
         return `<input type="checkbox" aria-label="Done" disabled${checked ? " checked" : ""}> `;
@@ -178,15 +178,15 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
     },
   });
 
-  // The albums and image sizes have to be looked up before the render, which can't wait for anything
+  // The songs, albums and image sizes have to be looked up before the render, which can't wait for anything
   const tokens = marked.lexer(markdown);
-  const albumIDs: string[] = [];
+  const spotifyReferences: SpotifyReference[] = [];
   const imageURLs: string[] = [];
   void marked.walkTokens(tokens, token => {
-    if (token.type === "html") albumIDs.push(...albumIDsIn(token.text));
+    if (token.type === "html") spotifyReferences.push(...spotifyReferencesIn(token.text));
     if (token.type === "image") imageURLs.push(token.href);
   });
-  if (lookUpAlbums) albumLookups = await lookUpAlbums(albumIDs);
+  if (lookUpSpotifyItems) spotifyLookups = await lookUpSpotifyItems(spotifyReferences);
   if (lookUpImageSizes) imageSizes = await lookUpImageSizes(imageURLs);
 
   const html = marked.parser(tokens);

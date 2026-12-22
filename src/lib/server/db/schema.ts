@@ -116,8 +116,20 @@ export const currently = pgTable(
   table => [check("currently_source", sql`${table.source} in ('album', 'game', 'show', 'book')`)]
 );
 
-/** Running totals, one row per name, such as "visitors" */
-/** Albums shown in articles, keyed by Spotify's album ID. Each one is copied from Spotify the first time it appears */
+/** Songs and albums shown in articles, keyed by Spotify's own URI, such as "spotify:track:4fbvXwMTXPWaFyaMWUm9CR" */
+export const spotifyItems = pgTable("spotify_items", {
+  uri: text().primaryKey(),
+  name: text().notNull(),
+  artists: text().array().notNull(),
+  /** The album a song is on. Null for an album */
+  albumName: text(),
+  releaseYear: integer().notNull(),
+  coverURL: text(),
+  /** When Spotify last gave these details */
+  fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Not used. The details of songs and albums are in `spotify_items` */
 export const spotifyAlbums = pgTable("spotify_albums", {
   id: text().primaryKey(),
   name: text().notNull(),
@@ -127,6 +139,7 @@ export const spotifyAlbums = pgTable("spotify_albums", {
   fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Running totals, one row per name, such as "visitors" */
 export const counters = pgTable("counters", {
   name: text().primaryKey(),
   count: integer().notNull(),

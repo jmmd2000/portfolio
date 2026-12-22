@@ -1,5 +1,5 @@
 import { joinSubtitle } from "$lib/server/covers/coverResult";
-import { parseAlbumReference, type AlbumLookup } from "$lib/server/spotify/albums";
+import { parseSpotifyReference, spotifyURI, type SpotifyLookup, type SpotifyReference } from "$lib/server/spotify/items";
 import { escapeHTML } from "./highlightCode";
 
 /**
@@ -8,14 +8,14 @@ import { escapeHTML } from "./highlightCode";
  */
 const albumTagPattern = /<div\s[^>]*data-spotify-album="([^"]*)"[^>]*>[\s\S]*?<\/div>/g;
 
-/** The album IDs in a block of HTML, leaving out any tag whose value isn't an album ID or link */
-export function albumIDsIn(html: string): string[] {
-  const references = [...html.matchAll(albumTagPattern)].map(match => parseAlbumReference(match[1]));
-  return references.filter(id => id !== null);
+/** The albums in a block of HTML, leaving out any tag whose value isn't an album ID or link */
+export function spotifyReferencesIn(html: string): SpotifyReference[] {
+  const references = [...html.matchAll(albumTagPattern)].map(match => parseSpotifyReference("album", match[1]));
+  return references.filter(reference => reference !== null);
 }
 
-function albumCard(id: string, lookup: AlbumLookup | undefined): string {
-  const album = lookup?.status === "found" ? lookup.album : null;
+function albumCard(id: string, lookup: SpotifyLookup | undefined): string {
+  const album = lookup?.status === "found" ? lookup.item : null;
   const cover = album?.coverURL ? `<img src="${escapeHTML(album.coverURL)}" alt="">` : "";
   const details = album
     ? `<span class="album-card-name">${escapeHTML(album.name)}</span><span class="album-card-meta">${escapeHTML(joinSubtitle(album.artists.join(", "), album.releaseYear) ?? "")}</span>`
@@ -38,14 +38,14 @@ function albumProblem(message: string, value: string): string {
  * becomes a note when `showProblems` is true and nothing when it's false. An album with no answer gets a card with only
  * its link.
  */
-export function replaceAlbumTags(html: string, lookups: Map<string, AlbumLookup>, showProblems: boolean): string {
+export function replaceSpotifyTags(html: string, lookups: Map<string, SpotifyLookup>, showProblems: boolean): string {
   return html.replaceAll(albumTagPattern, (_tag, value: string) => {
-    const id = parseAlbumReference(value);
-    if (id === null) return showProblems ? albumProblem("That isn't a Spotify album link or ID.", value) : "";
+    const reference = parseSpotifyReference("album", value);
+    if (reference === null) return showProblems ? albumProblem("That isn't a Spotify album link or ID.", value) : "";
 
-    const lookup = lookups.get(id);
+    const lookup = lookups.get(spotifyURI(reference));
     if (lookup?.status === "unknown") return showProblems ? albumProblem("Spotify has no album with that ID.", value) : "";
 
-    return albumCard(id, lookup);
+    return albumCard(reference.id, lookup);
   });
 }

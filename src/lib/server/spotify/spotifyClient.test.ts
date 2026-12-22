@@ -5,11 +5,16 @@ import { createSpotifyClient } from "./spotifyClient";
 vi.mock("$lib/server/errorReporting", () => ({ reportServerError: vi.fn() }));
 
 const album = {
-  id: "7EJ0OT5ZqybXxcYRa6mccM",
   name: "For Emma, Forever Ago",
   release_date: "2008-02-19",
   artists: [{ name: "Bon Iver" }],
   images: [{ url: "https://i.scdn.co/image/300", width: 300, height: 300 }],
+};
+
+const track = {
+  name: "Holocene",
+  artists: [{ name: "Bon Iver" }],
+  album: { name: "Bon Iver, Bon Iver", release_date: "2011-06-21", images: album.images },
 };
 
 const playingTrack = {
@@ -28,6 +33,7 @@ interface FakeSpotify {
   tokenRequests: URLSearchParams[];
   playingRequests: string[];
   albumRequests: string[];
+  trackRequests: string[];
   /** What the next album requests get */
   albumResponse: () => Response;
   /** What the next currently-playing requests get */
@@ -42,6 +48,7 @@ function fakeSpotify(): FakeSpotify {
     tokenRequests: [],
     playingRequests: [],
     albumRequests: [],
+    trackRequests: [],
     albumResponse: () => Response.json(album),
     playingResponse: () => Response.json(playingTrack),
     tokenResponse: () => {
@@ -58,6 +65,10 @@ function fakeSpotify(): FakeSpotify {
       if (url.includes("/v1/albums/")) {
         spotify.albumRequests.push(url);
         return spotify.albumResponse();
+      }
+      if (url.includes("/v1/tracks/")) {
+        spotify.trackRequests.push(url);
+        return Response.json(track);
       }
       spotify.playingRequests.push(new Headers(init?.headers).get("authorization") ?? "");
       return spotify.playingResponse();
@@ -237,5 +248,16 @@ describe("getAlbum", () => {
     await client.getAlbum("7EJ0OT5ZqybXxcYRa6mccM");
 
     expect(spotify.tokenRequests).toHaveLength(2);
+  });
+});
+
+describe("getTrack", () => {
+  it("asks for the song by its ID and gives its details", async () => {
+    const spotify = fakeSpotify();
+
+    const found = await clientFor(spotify).getTrack("4fbvXwMTXPWaFyaMWUm9CR");
+
+    expect(spotify.trackRequests).toEqual(["https://api.spotify.com/v1/tracks/4fbvXwMTXPWaFyaMWUm9CR"]);
+    expect(found?.albumName).toBe("Bon Iver, Bon Iver");
   });
 });

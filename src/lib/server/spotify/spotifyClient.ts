@@ -1,6 +1,6 @@
 import { coverRequestMilliseconds, maxCoverResults, type CoverResult } from "$lib/server/covers/coverResult";
 import { createAccessToken, type AccessToken } from "./accessToken";
-import { parseAlbum, parseAlbums, type SpotifyAlbum } from "./albums";
+import { parseAlbum, parseAlbums, parseTrack, type SpotifyItem } from "./items";
 import { parseNowPlaying, type NowPlaying } from "./nowPlaying";
 
 export interface SpotifyClientOptions {
@@ -19,7 +19,9 @@ export interface SpotifyClient {
   /** Albums matching the words, for the admin's cover search. Throws when Spotify fails, so the admin can be told */
   searchAlbums(query: string): Promise<CoverResult[]>;
   /** One album by its ID, or null when Spotify has no album with that ID. Throws when Spotify fails */
-  getAlbum(id: string): Promise<SpotifyAlbum | null>;
+  getAlbum(id: string): Promise<SpotifyItem | null>;
+  /** One song by its ID, or null when Spotify has no song with that ID. Throws when Spotify fails */
+  getTrack(id: string): Promise<SpotifyItem | null>;
 }
 
 const answerLifetimeMilliseconds = 30_000;
@@ -31,9 +33,9 @@ interface CachedAnswer {
 }
 
 /**
- * A Spotify client for the signed-in account's currently playing track, and for looking up albums. Only the playing
- * track uses the account's sign-in. Albums use a token for the app itself, so they still load when the sign-in has
- * expired. It keeps each now playing answer for 30 seconds, failures included, so a slow or failing Spotify holds up
+ * A Spotify client for the signed-in account's currently playing track, and for looking up songs and albums. Only the
+ * playing track uses the account's sign-in. The lookups use a token for the app itself, so they still work when the
+ * sign-in has expired. It keeps each now playing answer for 30 seconds, failures included, so a slow or failing Spotify holds up
  * at most one page load every 30 seconds. Each answer takes at most 1.5 seconds.
  */
 export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClient {
@@ -71,6 +73,16 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
     }
   }
 
+  /** Spotify's answer about one song or album, or null when it has none with that ID */
+  async function getByID(collection: "albums" | "tracks", id: string): Promise<unknown> {
+    const response = await askAPI(`/v1/${collection}/${encodeURIComponent(id)}`, appToken, AbortSignal.timeout(timeoutMilliseconds));
+    // Spotify answers 400 for a well-formed ID it can't decode, such as one that's too large, and 404 for one it doesn't know
+    if (response.status === 400 || response.status === 404) return null;
+    if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
+
+    return response.json();
+  }
+
   return {
     getNowPlaying() {
       const now = Date.now();
@@ -90,12 +102,13 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
     },
 
     async getAlbum(id) {
-      const response = await askAPI(`/v1/albums/${encodeURIComponent(id)}`, appToken, AbortSignal.timeout(timeoutMilliseconds));
-      // Spotify answers 400 for a well-formed ID it can't decode, such as one that's too large, and 404 for one it doesn't know
-      if (response.status === 400 || response.status === 404) return null;
-      if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
+      const body = await getByID("albums", id);
+      return body === null ? null : parseAlbum(body);
+    },
 
-      return parseAlbum(await response.json());
+    async getTrack(id) {
+      const body = await getByID("tracks", id);
+      return body === null ? null : parseTrack(body);
     },
   };
 }

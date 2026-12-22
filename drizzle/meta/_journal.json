@@ -148,6 +148,13 @@
       "when": 1797948479572,
       "tag": "0020_nappy_power_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797956993259,
+      "tag": "0021_deep_magma",
+      "breakpoints": true
     }
   ]
 }
