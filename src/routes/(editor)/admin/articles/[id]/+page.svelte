@@ -14,6 +14,7 @@
   import { LivePreview } from "$lib/components/editor/livePreview.svelte";
   import MarkdownReference from "$lib/components/editor/MarkdownReference.svelte";
   import { applyMarkup, shortcutEntries, shortcutMarkup, type Markup } from "$lib/components/editor/markdownInsert";
+  import MusicPanel from "$lib/components/editor/MusicPanel.svelte";
   import { blockIndexAt } from "$lib/components/editor/previewBlock";
   import { replaceText } from "$lib/components/editor/replaceText";
   import Button from "$lib/components/form/Button.svelte";
@@ -119,7 +120,7 @@
     bodyField.setSelectionRange(result.start, result.end);
   }
 
-  /** Inserts from the Insert panel, and puts the cursor after what it added, ready for typing */
+  /** Inserts from the Music or Insert panel, and puts the cursor after what it added, ready for typing */
   async function insertFromPanel(markup: Markup, closePanel: () => void): Promise<void> {
     if (!bodyField) return;
 
@@ -338,6 +339,7 @@
           </Button>
         {/each}
         <ImagePicker small onpick={url => insertMarkup({ kind: "block", block: `![Alt text](${url})`, select: "Alt text" })} />
+        <MusicPanel oninsert={insertFromPanel} />
         <EditorPanel label="Insert">
           {#snippet icon()}<Plus size="1.125em" aria-hidden="true" />{/snippet}
           {#snippet children(close)}<MarkdownReference oninsert={markup => insertFromPanel(markup, close)} />{/snippet}

@@ -8,9 +8,11 @@
     icon: Snippet;
     /** What the panel holds. It gets a function that closes the panel and leaves focus alone */
     children: Snippet<[close: () => void]>;
+    /** Called once the panel has opened or closed */
+    ontoggle?: (open: boolean) => void;
   }
 
-  let { label, icon, children }: Props = $props();
+  let { label, icon, children, ontoggle }: Props = $props();
 
   let details = $state<HTMLDetailsElement>();
   let summary = $state<HTMLElement>();
@@ -35,7 +37,8 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<details bind:this={details}>
+<!-- The shared name makes the browser close one panel when another opens -->
+<details name="editor-panel" bind:this={details} ontoggle={event => ontoggle?.(event.currentTarget.open)}>
   <summary bind:this={summary}>{@render icon()} {label}</summary>
   <div class="panel">
     <div class="heading">

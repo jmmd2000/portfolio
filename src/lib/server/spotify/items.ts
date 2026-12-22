@@ -1,6 +1,8 @@
 import { z } from "zod";
+import type { MusicResult } from "$lib/schemas/musicSearch";
 import { joinSubtitle, maxCoverResults, type CoverResult } from "$lib/server/covers/coverResult";
 
+const idPattern = /^[0-9A-Za-z]{22}$/;
 const httpsURL = z.url({ protocol: /^https$/ });
 
 const imageSchema = z.object({ url: httpsURL, width: z.number().nullable() });
@@ -34,6 +36,13 @@ const trackSchema = z.object({
   album: albumSchema.pick({ name: true, release_date: true, images: true }),
 });
 
+const spotifyID = z.string().regex(idPattern);
+
+const musicSearchAnswerSchema = z.object({
+  albums: z.object({ items: z.array(albumSchema.extend({ id: spotifyID })) }),
+  tracks: z.object({ items: z.array(trackSchema.extend({ id: spotifyID })) }),
+});
+
 /** What a tag in an article can point at, in the words Spotify's links and URIs use. A track is a song */
 export type SpotifyKind = "album" | "track";
 
@@ -56,7 +65,6 @@ export interface SpotifyItem {
 /** What's known about a song or album in an article: its details, that Spotify doesn't have it, or that Spotify couldn't be asked */
 export type SpotifyLookup = { status: "found"; item: SpotifyItem } | { status: "unknown" } | { status: "unreachable" };
 
-const idPattern = /^[0-9A-Za-z]{22}$/;
 const linkPattern = /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?(album|track)\/([0-9A-Za-z]{22})(?:[/?#].*)?$/;
 
 /** The largest image, and the smallest one that's at least 300px wide. Null when there are no images */
@@ -111,6 +119,26 @@ export function parseTrack(body: unknown): SpotifyItem {
     releaseYear: Number(track.album.release_date.slice(0, 4)),
     coverURL: pickCovers(track.album.images)?.thumbnail.url ?? null,
   };
+}
+
+/** Whether two results read the same in a list, such as two releases of one album in the same year */
+function looksTheSame(first: MusicResult, second: MusicResult): boolean {
+  if (first.kind !== second.kind || first.name !== second.name) return false;
+  if (first.artists.join(", ") !== second.artists.join(", ")) return false;
+  return first.kind === "album" ? first.releaseYear === second.releaseYear : first.albumName === second.albumName;
+}
+
+/** The songs, then the albums, in a Spotify search. One that reads the same as an earlier one is left out */
+export function parseMusicSearch(body: unknown): MusicResult[] {
+  const { tracks, albums } = musicSearchAnswerSchema.parse(body);
+  const songResults = tracks.items.map((track): MusicResult => ({ kind: "track", id: track.id, ...parseTrack(track) }));
+  const albumResults = albums.items.map((album): MusicResult => ({ kind: "album", id: album.id, ...parseAlbum(album) }));
+
+  const results: MusicResult[] = [];
+  for (const result of [...songResults, ...albumResults]) {
+    if (!results.some(earlier => looksTheSame(earlier, result))) results.push(result);
+  }
+  return results;
 }
 
 /**

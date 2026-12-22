@@ -241,6 +241,36 @@ test("Insert closes after use, with the cursor after what it added", async ({ pa
   await expect(page.getByLabel("Body")).toHaveValue("## The grid\n\n---After\n\nEach cell holds one material.");
 });
 
+test("Enter in the music search never saves, and a pick adds its tag and closes the panel", async ({ page }) => {
+  const song = { kind: "track", id: "4fbvXwMTXPWaFyaMWUm9CR", name: "Cobra", artists: ["Geese"], albumName: "Getting Killed", releaseYear: 2025, coverURL: null };
+  const saves: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("?/")) saves.push(request.url());
+  });
+  await openArticle(page);
+  saves.length = 0;
+  await page.route(
+    url => url.pathname === "/api/admin/music",
+    route => route.fulfill({ json: [song] })
+  );
+  await page.route("**/api/admin/markdown-preview", route => route.fulfill({ json: { html: "<p>Cobra</p>", readingMinutes: 1 } }));
+  await page.getByRole("switch", { name: "Published" }).check();
+  await focusBodyEnd(page);
+
+  await page.locator("summary", { hasText: "Music" }).click();
+  const searchBox = page.getByRole("searchbox", { name: "Search Spotify" });
+  await expect(searchBox).toBeFocused();
+  await page.keyboard.type("cobra");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Cobra" }).click();
+
+  await expect(searchBox).toBeHidden();
+  await expect(page.getByLabel("Body")).toBeFocused();
+  await expect(page.getByLabel("Body")).toHaveValue(`${savedBody}\n\n<div data-spotify-track="${song.id}"></div>`);
+  await expect(page.getByRole("region", { name: "Preview" }).getByText("Cobra")).toBeVisible();
+  expect(saves).toEqual([]);
+});
+
 test("an unsaved slug is offered again after a reload", async ({ page }) => {
   await openArticle(page);
   await page.getByLabel("Slug").fill("falling-sand");
