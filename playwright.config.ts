@@ -34,6 +34,9 @@ export default defineConfig({
       SPOTIFY_CLIENT_ID: "e2e",
       SPOTIFY_CLIENT_SECRET: "e2e",
       SPOTIFY_REFRESH_TOKEN: "e2e",
+      // Empty, so a key in .env is never used
+      STEAM_API_KEY: "",
+      STEAM_ID: "",
       // As in production, so a 10 MB upload reaches the app instead of being refused by the server first
       BODY_SIZE_LIMIT: "11M",
     },
