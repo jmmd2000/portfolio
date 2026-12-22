@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-function isHTTPSAddress(text: string): boolean {
-  return z.url({ protocol: /^https$/ }).safeParse(text).success;
+/** A web address typed in full, with both slashes */
+export function isHTTPSAddress(text: string): boolean {
+  return /^https:\/\/[^/\\]/i.test(text) && z.url({ protocol: /^https$/ }).safeParse(text).success;
 }
 
 export function httpsURL(label: string) {

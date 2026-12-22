@@ -1,14 +1,17 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
   import Button from "$lib/components/form/Button.svelte";
   import Checkbox from "$lib/components/form/Checkbox.svelte";
-  import FormMessage from "$lib/components/form/FormMessage.svelte";
-  import { keepValues } from "$lib/components/form/keepValues";
+  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
+  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
   import { moodLine, statWord } from "$lib/plum/plumMood";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
+
+  const submission = new FormSubmission(untrack(() => form));
 
   const plumRows = $derived(
     data.plum
@@ -22,7 +25,7 @@
 </script>
 
 <AdminPage title="Live parts" description="Settings for the parts of the site that change on their own.">
-  <form method="POST" use:enhance={keepValues}>
+  <form method="POST" use:enhance={submission.submit}>
     <fieldset>
       <legend class="label">Visitor count</legend>
       <Checkbox label="Show the visitor count in the footer" name="visitorCountShown" checked={data.settings.visitorCountShown} />
@@ -35,14 +38,9 @@
       <p class="hint">While a track plays, the Currently row labelled Listening shows it, then goes back to what's saved. While this is off, Spotify is never asked.</p>
     </fieldset>
 
-    {#if form?.saved}
-      <FormMessage status="success">Live parts saved.</FormMessage>
-    {:else if form?.message}
-      <FormMessage status="error">{form.message}</FormMessage>
-    {/if}
-
     <div class="actions">
       <Button type="submit" variant="primary">Save</Button>
+      <SubmissionMessage status={submission.status} />
     </div>
   </form>
 
@@ -92,6 +90,10 @@
   }
 
   .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
     margin-top: var(--space-1);
   }
 

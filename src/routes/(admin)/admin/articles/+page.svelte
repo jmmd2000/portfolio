@@ -9,7 +9,7 @@
 
   let { data, form }: PageProps = $props();
 
-  // Both reset to what was typed when a failed add shows the form again
+  // What was typed, when a failed add without JavaScript shows the form again
   let title = $derived(form?.values?.title ?? "");
   let slug = $derived(form?.values?.slug ?? "");
 
@@ -24,6 +24,11 @@
 
   function handleSlugInput(event: FieldInputEvent): void {
     slug = event.currentTarget.value;
+  }
+
+  /** The server makes a slug when it's left empty, so this shows the one it would make */
+  function fillEmptySlug(): void {
+    if (slug.trim() === "") slug = articleSlugFrom(title);
   }
 </script>
 
@@ -41,12 +46,14 @@
     <p class="empty">No articles yet.</p>
   {/if}
 
-  <ItemForm action="?/add" legend="Add an article" add>
-    <Field label="Title" name="title" value={title} oninput={handleTitleInput} error={form?.errors?.title?.[0]} />
-    <Field label="Slug" name="slug" hint="The end of its address, like my-first-article" value={slug} oninput={handleSlugInput} error={form?.errors?.slug?.[0]} />
-    <div class="wide">
-      <Field label="Summary" name="summary" value={form?.values?.summary ?? ""} error={form?.errors?.summary?.[0]} />
-    </div>
+  <ItemForm action="?/add" legend="Add an article" add result={form}>
+    {#snippet children(errors)}
+      <Field label="Title" name="title" value={title} oninput={handleTitleInput} error={errors.title?.[0]} />
+      <Field label="Slug" name="slug" hint="The end of its address, like my-first-article" value={slug} oninput={handleSlugInput} onchange={fillEmptySlug} error={errors.slug?.[0]} />
+      <div class="wide">
+        <Field label="Summary" name="summary" value={form?.values?.summary ?? ""} error={errors.summary?.[0]} />
+      </div>
+    {/snippet}
 
     {#snippet actions()}
       <Button type="submit" variant="primary">Add</Button>

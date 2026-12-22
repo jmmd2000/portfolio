@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isHTTPSAddress } from "./httpsURL";
 import { requiredText } from "./requiredText";
 
 const mailtoPrefix = "mailto:";
@@ -8,7 +9,7 @@ function isSafeLink(url: string): boolean {
   if (url.startsWith(mailtoPrefix)) {
     return z.email().safeParse(url.slice(mailtoPrefix.length)).success;
   }
-  return z.url({ protocol: /^https$/ }).safeParse(url).success;
+  return isHTTPSAddress(url);
 }
 
 export const socialSchema = z.object({

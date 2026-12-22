@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { enhance } from "$app/forms";
   import FieldGrid from "$lib/components/form/FieldGrid.svelte";
-  import FormMessage from "$lib/components/form/FormMessage.svelte";
-  import { keepValues } from "$lib/components/form/keepValues";
+  import { FormSubmission, type FieldErrors, type FormResult } from "$lib/components/form/formSubmission.svelte";
+  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
 
   interface Props {
     action: string;
@@ -12,21 +12,23 @@
     id?: number;
     /** Clears the fields after a successful submit, for a form that adds a new item */
     resetOnSuccess?: boolean;
-    /** Shown under the buttons after this form saves */
-    message?: string;
+    /** This form's result when it was sent without JavaScript. Only the first render uses it */
+    result?: FormResult | null;
     row?: boolean;
     /** Keeps the legend for screen readers only, for a form whose name already shows above it */
     hideLegend?: boolean;
     /** Marks the form that adds a new item, with a dashed box */
     add?: boolean;
-    children: Snippet;
+    children: Snippet<[errors: FieldErrors]>;
     actions: Snippet;
   }
 
-  let { action, legend, id, resetOnSuccess = false, message, row = false, hideLegend = false, add = false, children, actions }: Props = $props();
+  let { action, legend, id, resetOnSuccess = false, result, row = false, hideLegend = false, add = false, children, actions }: Props = $props();
+
+  const submission = untrack(() => new FormSubmission(result, { resetOnSuccess }));
 </script>
 
-<form method="POST" {action} class:row class:hidden-legend={hideLegend} class:add use:enhance={resetOnSuccess ? undefined : keepValues}>
+<form method="POST" {action} class:row class:hidden-legend={hideLegend} class:add use:enhance={submission.submit}>
   <fieldset>
     <legend>{legend}</legend>
     {#if id !== undefined}
@@ -34,16 +36,15 @@
     {/if}
     <div class="fields">
       <FieldGrid>
-        {@render children()}
+        {@render children(submission.errors)}
       </FieldGrid>
     </div>
     <div class="actions">
       {@render actions()}
+      {#if !row}<SubmissionMessage status={submission.status} />{/if}
     </div>
-    {#if message}
-      <div class="message">
-        <FormMessage status="success">{message}</FormMessage>
-      </div>
+    {#if row && submission.status}
+      <div class="message"><SubmissionMessage status={submission.status} /></div>
     {/if}
   </fieldset>
 </form>
@@ -112,7 +113,7 @@
       }
 
       .message {
-        grid-column: 1 / -1;
+        grid-column: 2;
       }
 
       .fields > :global(.field-grid) {

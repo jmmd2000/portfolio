@@ -12,7 +12,7 @@ const changePasswordSchema = z
     newPassword: newPasswordSchema,
     confirmation: z.string(),
   })
-  .refine(values => values.newPassword === values.confirmation, { message: "The new passwords don't match." });
+  .refine(values => values.newPassword === values.confirmation, { message: "The new passwords don't match.", path: ["confirmation"] });
 
 export const actions: Actions = {
   default: async ({ request, locals }) => {
@@ -20,7 +20,7 @@ export const actions: Actions = {
 
     const change = changePasswordSchema.safeParse(Object.fromEntries(await request.formData()));
     if (!change.success) {
-      return fail(400, { message: change.error.issues[0]?.message ?? "Check the form and try again." });
+      return fail(400, { errors: z.flattenError(change.error).fieldErrors });
     }
 
     try {
@@ -30,9 +30,9 @@ export const actions: Actions = {
       });
     } catch (error) {
       if (!(error instanceof APIError)) throw error;
-      return fail(400, { message: "Your current password is wrong." });
+      return fail(400, { errors: { currentPassword: ["Your current password is wrong."] } });
     }
 
-    return { changed: true, message: "Password changed. Every other session has been signed out." };
+    return { message: "Password changed. Every other session has been signed out." };
   },
 };

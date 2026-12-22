@@ -1,22 +1,30 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
   import ConfirmDelete from "$lib/components/admin/ConfirmDelete.svelte";
   import CopyButton from "$lib/components/contact/CopyButton.svelte";
   import FormMessage from "$lib/components/form/FormMessage.svelte";
+  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
+  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
   import ImageUploader from "$lib/components/images/ImageUploader.svelte";
   import { formatBytes } from "$lib/images/formatBytes";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
+  const deletion = new FormSubmission(untrack(() => form));
+  // The image whose Delete was last pressed, so a failure shows beside it
+  let submittedName = $state<string>();
+  const failedName = $derived(deletion.status?.kind === "error" ? submittedName : undefined);
+
   const freeStorageBytes = 10_000_000_000;
 </script>
 
 <AdminPage title="Images" description="The site's images.">
-  {#if form?.message}
-    <FormMessage status={form.deleted ? "success" : "error"}>{form.message}</FormMessage>
+  {#if failedName === undefined}
+    <SubmissionMessage status={deletion.status} />
   {/if}
 
   {#if data.failed}
@@ -44,10 +52,13 @@
             {#if image.usedBy.length > 0}
               <p class="meta">Used by {image.usedBy.join(", ")}</p>
             {/if}
-            <form class="actions" method="POST" use:enhance>
+            <form class="actions" method="POST" use:enhance={deletion.submit} onsubmit={() => (submittedName = image.name)}>
               <input type="hidden" name="name" value={image.name} />
               <CopyButton text={image.url} label="Copy address" />
               <ConfirmDelete name={image.name} formaction="?/delete" note={image.usedBy.length > 0 ? `Still used by ${image.usedBy.join(", ")}.` : undefined} />
+              {#if failedName === image.name}
+                <SubmissionMessage status={deletion.status} />
+              {/if}
             </form>
           </li>
         {/each}

@@ -31,8 +31,10 @@
       {@const result = form?.id === row.id ? form : undefined}
       <li>
         <Fold name="{row.label}: {row.title}" open={result !== undefined}>
-          <ItemForm action="?/update" legend="{row.label}: {row.title}" id={row.id} message={result?.message} hideLegend>
-            <CurrentlyFields values={result?.values ?? rowValues(row)} errors={result?.errors} />
+          <ItemForm action="?/update" legend="{row.label}: {row.title}" id={row.id} {result} hideLegend>
+            {#snippet children(errors)}
+              <CurrentlyFields values={result?.values ?? rowValues(row)} {errors} />
+            {/snippet}
 
             {#snippet actions()}
               <Button type="submit" variant="primary">Save</Button>
@@ -48,9 +50,11 @@
   </ol>
 
   <Fold name="Add a row" add open={addResult !== undefined}>
-    <ItemForm action="?/add" legend="Add a row" resetOnSuccess message={addResult?.message} hideLegend>
-      <!-- A new row is shown unless its box is unticked -->
-      <CurrentlyFields values={addResult?.values ?? { shown: "on" }} errors={addResult?.errors} />
+    <ItemForm action="?/add" legend="Add a row" resetOnSuccess result={addResult} hideLegend>
+      {#snippet children(errors)}
+        <!-- A new row is shown unless its box is unticked -->
+        <CurrentlyFields values={addResult?.values ?? { shown: "on" }} {errors} />
+      {/snippet}
 
       {#snippet actions()}
         <Button type="submit" variant="primary">Add</Button>

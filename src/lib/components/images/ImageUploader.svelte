@@ -92,8 +92,10 @@
   }
 
   async function uploadAll(files: FileList | null | undefined): Promise<void> {
+    // Read before the upload, so the images go to whoever was waiting for them when it started
+    const finished = onfinished;
     const results = await Promise.all(Array.from(files ?? [], upload));
-    onfinished?.(results.filter(image => image !== null));
+    finished?.(results.filter(image => image !== null));
   }
 
   function carriesFiles(event: DragEvent): boolean {

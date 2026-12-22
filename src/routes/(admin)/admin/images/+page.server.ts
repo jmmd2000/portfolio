@@ -41,13 +41,13 @@ export const actions: Actions = {
     requireAdmin(locals);
 
     const result = nameSchema.safeParse(formText(await request.formData()).name);
-    if (!result.success) return fail(400, { deleted: false, message: "Choose an image to delete." });
+    if (!result.success) return fail(400, { problem: "Choose an image to delete." });
 
     try {
       await deleteImage(result.data);
     } catch {
-      return fail(502, { deleted: false, message: storageFailedMessage });
+      return fail(502, { problem: storageFailedMessage });
     }
-    return { deleted: true, message: `${result.data} deleted. Cloudflare can keep showing it for a while from its cache.` };
+    return { message: `${result.data} deleted. Cloudflare can keep showing it for a while from its cache.` };
   },
 };

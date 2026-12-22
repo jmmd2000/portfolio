@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
   import ConfirmDelete from "$lib/components/admin/ConfirmDelete.svelte";
@@ -7,14 +8,16 @@
   import Field from "$lib/components/form/Field.svelte";
   import ImageField from "$lib/components/images/ImageField.svelte";
   import FieldGrid from "$lib/components/form/FieldGrid.svelte";
-  import FormMessage from "$lib/components/form/FormMessage.svelte";
-  import { keepValues } from "$lib/components/form/keepValues";
+  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
+  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
   import ProjectDetail, { type ProjectDetailFields } from "$lib/components/projects/ProjectDetail.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
-  // After a failed save, the form shows what was typed. Otherwise it shows what's saved
+  const submission = new FormSubmission(untrack(() => form));
+
+  // After a failed save without JavaScript, the form shows what was typed. Otherwise it shows what's saved
   const values: Record<string, string> = $derived(
     form?.values ?? {
       title: data.project.title,
@@ -69,19 +72,19 @@
 </script>
 
 <AdminPage title={data.project.title} description="Edit a project.">
-  <form method="POST" action="?/save" use:enhance={keepValues} oninput={updatePreview}>
+  <form method="POST" action="?/save" use:enhance={submission.submit} oninput={updatePreview}>
     <fieldset>
       <legend>On the site</legend>
       <FieldGrid>
-        <Field label="Name" name="title" value={values.title} error={form?.errors?.title?.[0]} />
-        <Field label="One-liner" name="description" value={values.description} error={form?.errors?.description?.[0]} />
+        <Field label="Name" name="title" value={values.title} error={submission.errors.title?.[0]} />
+        <Field label="One-liner" name="description" value={values.description} error={submission.errors.description?.[0]} />
         <div class="wide">
-          <ImageField label="Screenshot URL" name="imageURL" value={values.imageURL} error={form?.errors?.imageURL?.[0]} />
+          <ImageField label="Screenshot URL" name="imageURL" value={values.imageURL} error={submission.errors.imageURL?.[0]} />
         </div>
-        <Field label="Live link" name="liveURL" hint="Optional" value={values.liveURL} error={form?.errors?.liveURL?.[0]} />
-        <Field label="Live link text" name="liveLabel" hint="Needed when there's a live link" value={values.liveLabel} error={form?.errors?.liveLabel?.[0]} />
-        <Field label="Source link" name="sourceURL" hint="Optional" value={values.sourceURL} error={form?.errors?.sourceURL?.[0]} />
-        <Field label="Stack" name="stack" multiline hint="One per line" value={values.stack} error={form?.errors?.stack?.[0]} />
+        <Field label="Live link" name="liveURL" hint="Optional" value={values.liveURL} error={submission.errors.liveURL?.[0]} />
+        <Field label="Live link text" name="liveLabel" hint="Needed when there's a live link" value={values.liveLabel} error={submission.errors.liveLabel?.[0]} />
+        <Field label="Source link" name="sourceURL" hint="Optional" value={values.sourceURL} error={submission.errors.sourceURL?.[0]} />
+        <Field label="Stack" name="stack" multiline hint="One per line" value={values.stack} error={submission.errors.stack?.[0]} />
       </FieldGrid>
     </fieldset>
 
@@ -93,9 +96,9 @@
     <fieldset>
       <legend>On the CV</legend>
       <FieldGrid>
-        <Field label="Year" name="year" hint="Optional" inputmode="numeric" value={values.year} error={form?.errors?.year?.[0]} />
+        <Field label="Year" name="year" hint="Optional" inputmode="numeric" value={values.year} error={submission.errors.year?.[0]} />
         <div class="wide">
-          <Field label="Highlights" name="highlights" multiline hint="One per line" value={values.highlights} error={form?.errors?.highlights?.[0]} />
+          <Field label="Highlights" name="highlights" multiline hint="One per line" value={values.highlights} error={submission.errors.highlights?.[0]} />
         </div>
       </FieldGrid>
     </fieldset>
@@ -112,9 +115,7 @@
     <div class="actions">
       <Button type="submit" variant="primary">Save</Button>
       <ConfirmDelete name={data.project.title} formaction="?/delete" />
-      {#if form?.message}
-        <FormMessage status="success">{form.message}</FormMessage>
-      {/if}
+      <SubmissionMessage status={submission.status} />
     </div>
   </form>
 </AdminPage>

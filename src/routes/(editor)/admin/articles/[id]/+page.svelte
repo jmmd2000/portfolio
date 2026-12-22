@@ -19,6 +19,7 @@
   import { savedTimeLabel } from "$lib/components/editor/savedTime";
   import Button from "$lib/components/form/Button.svelte";
   import Field from "$lib/components/form/Field.svelte";
+  import { focusFirstError } from "$lib/components/form/formSubmission.svelte";
   import ImagePicker from "$lib/components/images/ImagePicker.svelte";
   import PageHead from "$lib/components/head/PageHead.svelte";
   import ThemeToggle from "$lib/components/theme/ThemeToggle.svelte";
@@ -59,7 +60,7 @@
 
   const status = $derived.by(() => {
     if (problem !== "") return problem;
-    if (form?.errors) return "Not saved. Fix the fields marked in red.";
+    if (form?.errors) return "Not saved. Fix the fields with errors.";
     if (hasChanges) return "Unsaved changes";
     if (nothingToSave) return "Nothing to save.";
     if (justPublished) return "Published.";
@@ -76,6 +77,10 @@
   const cursorKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
   // Moving the cursor can scroll the body, and that scroll shouldn't move the preview away from the cursor's block
   const cursorScrollDelay = 500;
+
+  const id = $props.id();
+  const titleErrorID = `${id}-title-error`;
+  const bodyErrorID = `${id}-body-error`;
 
   let formElement = $state<HTMLFormElement>();
   let bodyField = $state<HTMLTextAreaElement>();
@@ -228,7 +233,14 @@
       await showResult(() => update({ reset: false, invalidateAll: false }));
 
       // The form is gone if the editor was left during the save, and the page's data is another page's
-      if (!formElement || result.type !== "success") return;
+      if (!formElement) return;
+      if (result.type === "failure") {
+        // The body can only take focus once Svelte shows its pane
+        if (form?.errors?.body) shownPane = "write";
+        await tick();
+        focusFirstError(formElement);
+        return;
+      }
       justPublished = !wasPublished && savedFields.published;
       // The server trims these. One that was typed in during the save keeps its newer text
       if (fields.title === submitted.title) fields.title = savedFields.title;
@@ -256,9 +268,17 @@
     <a class="back label" href={resolve("/admin/articles")}><ArrowLeft size="1.125em" aria-hidden="true" /> <span class="back-label">Articles</span></a>
 
     <div class="title-field">
-      <input class="title" name="title" aria-label="Title" placeholder="Title" bind:value={fields.title} aria-invalid={form?.errors?.title ? true : undefined} />
+      <input
+        class="title"
+        name="title"
+        aria-label="Title"
+        placeholder="Title"
+        bind:value={fields.title}
+        aria-invalid={form?.errors?.title ? true : undefined}
+        aria-describedby={form?.errors?.title ? titleErrorID : undefined}
+      />
       {#if form?.errors?.title}
-        <p class="field-error">{form.errors.title[0]}</p>
+        <p class="field-error" id={titleErrorID}>{form.errors.title[0]}</p>
       {/if}
     </div>
 
@@ -324,6 +344,7 @@
         placeholder="Write in markdown"
         bind:value={fields.body}
         aria-invalid={form?.errors?.body ? true : undefined}
+        aria-describedby={form?.errors?.body ? bodyErrorID : undefined}
         bind:this={bodyField}
         oninput={handleBodyInput}
         onkeydown={handleBodyKeydown}
@@ -331,7 +352,7 @@
         onclick={followCursor}
         onscroll={followScroll}></textarea>
       {#if form?.errors?.body}
-        <p class="field-error">{form.errors.body[0]}</p>
+        <p class="field-error" id={bodyErrorID}>{form.errors.body[0]}</p>
       {/if}
     </div>
 
