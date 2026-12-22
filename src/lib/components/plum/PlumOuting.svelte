@@ -15,6 +15,8 @@
     plum: PlumState | null;
     /** Where she jumps out and back in */
     place: HTMLElement | undefined;
+    /** She plays on this element's bottom edge while it's in the window, instead of the bottom of the window */
+    standsOn?: HTMLElement;
     out: boolean;
     /** True while she's being woken */
     busy: boolean;
@@ -24,7 +26,7 @@
     onmessage: (text: string) => void;
   }
 
-  let { plum, place, out = $bindable(), busy = $bindable(), onstate, onmessage }: Props = $props();
+  let { plum, place, standsOn, out = $bindable(), busy = $bindable(), onstate, onmessage }: Props = $props();
 
   /** The middle of her place across the window when she was let out, where she jumps out */
   let outFromX = $state(0);
@@ -81,5 +83,5 @@
 </script>
 
 {#if out}
-  <PlumChase penX={outFromX} onhome={() => (out = false)} onthrow={saveThrow} bind:this={chase} />
+  <PlumChase penX={outFromX} {standsOn} onhome={() => (out = false)} onthrow={saveThrow} bind:this={chase} />
 {/if}

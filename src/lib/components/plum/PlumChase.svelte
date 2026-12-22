@@ -19,16 +19,20 @@
   interface Props {
     /** The middle of her pen across the window, where she jumps out */
     penX: number;
+    /** She plays on this element's bottom edge while it's in the window, instead of the bottom of the window */
+    standsOn?: HTMLElement;
     /** Called once she has jumped back into her pen */
     onhome: () => void;
     /** Called for each release fast enough to count as a throw */
     onthrow?: () => void;
   }
 
-  let { penX, onhome, onthrow }: Props = $props();
+  let { penX, standsOn, onhome, onthrow }: Props = $props();
 
   /** The ball takes the pointer over at least this many CSS pixels, so it's easy to grab on a phone */
   const smallestGrabArea = 44;
+  /** The empty rows under her feet in her sprites, in sprite pixels */
+  const rowsUnderFeet = 2;
   /** How long the pointer's positions are kept while it holds the ball, in milliseconds */
   const sampleMilliseconds = 200;
 
@@ -47,6 +51,9 @@
   const plumFrame = $derived(chase ? frameAt(plumSheet.durations, chase.plum.phaseSeconds * 1000, plumSprite.loop) : 0);
   const grabSize = $derived(Math.max(smallestGrabArea, ballSheet.frameWidth * playground.pixel));
 
+  /** Puts her feet on the line she stands on. On the bottom of the window her sprite stays whole */
+  const feetDrop = $derived(standsOn ? rowsUnderFeet * playground.pixel : 0);
+
   const showHint = $derived(chase !== null && !thrown && !chase.ballHeld && chase.plum.homeX === null);
   const hint = $derived(chase ? hintPlace(chase.ball, chase.plum.x, { width: hintWidth, height: hintHeight }, playground) : null);
 
@@ -58,11 +65,20 @@
   function measure(): void {
     if (!playgroundElement) return;
     const box = playgroundElement.getBoundingClientRect();
-    playground = { width: box.width, height: box.height, pixel: spritePixel(box.width) };
+    const pixel = spritePixel(box.width);
+    playground = { width: box.width, height: standsOn ? floorOn(standsOn, box.height, pixel) : box.height, pixel };
+  }
+
+  /** The bottom edge of `element`, kept inside the window and low enough for her to fit above it */
+  function floorOn(element: HTMLElement, windowHeight: number, pixel: number): number {
+    const edge = Math.round(element.getBoundingClientRect().bottom);
+    return Math.min(Math.max(edge, plumSheet.frameHeight * pixel), windowHeight);
   }
 
   function nextFrame(time: number): boolean {
     if (!chase) return true;
+    // The line moves with the page as the visitor scrolls
+    if (standsOn) measure();
 
     const frameSeconds = lastFrameTime === null ? 0 : (time - lastFrameTime) / 1000;
     lastFrameTime = time;
@@ -141,7 +157,7 @@
     <div
       class="plum"
       class:facing-left={chase.plum.facing === "left"}
-      style:transform="translate({chase.plum.x - (plumSheet.frameWidth / 2) * playground.pixel}px, {playground.height - plumSheet.frameHeight * playground.pixel}px)"
+      style:transform="translate({chase.plum.x - (plumSheet.frameWidth / 2) * playground.pixel}px, {playground.height + feetDrop - plumSheet.frameHeight * playground.pixel}px)"
     >
       <PlumSprite sheet={plumSheet} frame={plumFrame} label="Plum" rim />
     </div>

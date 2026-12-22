@@ -119,6 +119,23 @@ describe("stepChase", () => {
   });
 });
 
+describe("in a window that gets narrower", () => {
+  const narrow = { ...playground, width: 600 };
+
+  it("keeps her inside the window, even beside a ball she'd have no reason to run to", () => {
+    const sitting = runFor(letOut(200, playground), 3);
+    const beyondTheSide = { ...sitting, plum: { ...sitting.plum, x: 660 }, ball: { ...sitting.ball, x: 590 } };
+
+    expect(runFor(beyondTheSide, 1, narrow).plum.x).toBeLessThan(narrow.width);
+  });
+
+  it("still gets her home when her pen's old place is outside it", () => {
+    const walking = callBack(runFor(letOut(200, playground), 3), 1100, playground);
+
+    expect(runFor(walking, 10, narrow).plum.phase).toBe("home");
+  });
+});
+
 describe("callBack", () => {
   it("walks her back under the pen, where she jumps in and is home", () => {
     const sitting = runFor(letOut(200, playground), 3);
