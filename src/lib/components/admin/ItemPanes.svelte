@@ -31,10 +31,15 @@
     if (!from?.url.searchParams.has("item")) listScroll = window.scrollY;
   });
 
-  /** Moves focus to the form that opened, and the page to its top when the form has the screen to itself */
+  /**
+   * Moves focus to the form that opened, and the page to its top when the form has the screen to itself. Focus goes to
+   * a field marked `data-focus-first`, except on a narrow screen, where it would open the keyboard over the form.
+   */
   function showForm(): void {
     const listHidden = listPane?.checkVisibility() === false;
-    formPane?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: listHidden });
+    const heading = formPane?.querySelector<HTMLElement>("h2");
+    const firstField = listHidden ? null : formPane?.querySelector<HTMLElement>("[data-focus-first]");
+    (firstField ?? heading)?.focus({ preventScroll: listHidden });
     if (listHidden) formPane?.scrollIntoView();
   }
 

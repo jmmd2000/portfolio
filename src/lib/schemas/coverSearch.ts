@@ -22,6 +22,11 @@ export const coverResultsSchema = z.array(
 
 export type CoverResults = z.infer<typeof coverResultsSchema>;
 
+/** The games last played on Steam. Without an account there are none to ask for */
+export const lastPlayedSchema = z.object({ hasAccount: z.boolean(), games: coverResultsSchema });
+
+export type LastPlayed = z.infer<typeof lastPlayedSchema>;
+
 /** A picked cover to copy into the image library. Its title names the copy */
 export const coverCopySchema = z.object({
   coverURL: z.url(),

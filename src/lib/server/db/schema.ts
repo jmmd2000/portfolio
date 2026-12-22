@@ -99,16 +99,22 @@ export const articleSlugRedirects = pgTable("article_slug_redirects", {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-export const currently = pgTable("currently", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  label: text().notNull(),
-  title: text().notNull(),
-  subtitle: text(),
-  url: text(),
-  imageURL: text(),
-  shown: boolean().notNull().default(true),
-  sort: integer().notNull(),
-});
+export const currently = pgTable(
+  "currently",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    label: text().notNull(),
+    title: text().notNull(),
+    subtitle: text(),
+    url: text(),
+    imageURL: text(),
+    /** What the admin's search looks for. Null for a row saved without one, and then its label decides */
+    source: text({ enum: ["album", "game", "show", "book"] }),
+    shown: boolean().notNull().default(true),
+    sort: integer().notNull(),
+  },
+  table => [check("currently_source", sql`${table.source} in ('album', 'game', 'show', 'book')`)]
+);
 
 /** Running totals, one row per name, such as "visitors" */
 /** Albums shown in articles, keyed by Spotify's album ID. Each one is copied from Spotify the first time it appears */

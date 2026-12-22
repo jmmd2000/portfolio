@@ -1,9 +1,10 @@
 import { error, fail } from "@sveltejs/kit";
 import { z } from "zod";
 import { requireAdmin } from "$lib/server/auth/requireAdmin";
-import { createCurrentlyRow, deleteCurrentlyRow, getCurrentlyRows, moveCurrentlyRow, updateCurrentlyRow } from "$lib/server/content/currently";
+import { createCurrentlyRow, deleteCurrentlyRow, fillCurrentlyRow, getCurrentlyRows, moveCurrentlyRow, showCurrentlyRow, updateCurrentlyRow } from "$lib/server/content/currently";
 import { formText } from "$lib/server/formText";
-import { currentlyRowSchema } from "$lib/schemas/currentlyRow";
+import { checkbox } from "$lib/schemas/checkbox";
+import { currentlyContentSchema, currentlyRowSchema } from "$lib/schemas/currentlyRow";
 import type { Actions, PageServerLoad } from "./$types";
 
 const idSchema = z.coerce.number().int().positive();
@@ -32,7 +33,7 @@ export const actions: Actions = {
     }
 
     const row = await createCurrentlyRow(result.data);
-    return { key: "row-new", message: `${row.title} added.` };
+    return { key: "row-new", id: row.id, message: `${row.title} added.` };
   },
 
   update: async ({ request, locals }) => {
@@ -48,6 +49,27 @@ export const actions: Actions = {
     const updated = await updateCurrentlyRow(id, result.data);
     if (!updated) error(404, "No row with that id");
     return { key: `row-${id}` };
+  },
+
+  /** Puts a picked search result in a row, or puts back what a pick replaced. Answers with what the row held before */
+  fill: async ({ request, locals }) => {
+    requireAdmin(locals);
+
+    const values = formText(await request.formData());
+    const content = currentlyContentSchema.safeParse(values);
+    if (!content.success) error(400, "The row can't hold that");
+
+    const before = await fillCurrentlyRow(rowID(values), content.data);
+    if (!before) error(404, "No row with that id");
+    return { before };
+  },
+
+  show: async ({ request, locals }) => {
+    requireAdmin(locals);
+
+    const values = formText(await request.formData());
+    const updated = await showCurrentlyRow(rowID(values), checkbox.parse(values.shown));
+    if (!updated) error(404, "No row with that id");
   },
 
   move: async ({ request, locals }) => {

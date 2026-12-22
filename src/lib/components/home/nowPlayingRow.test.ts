@@ -5,7 +5,7 @@ import { withNowPlaying } from "./nowPlayingRow";
 const nowPlaying = { title: "Holocene", artists: "Bon Iver", coverURL: null, url: "https://open.spotify.com/track/4fbvXwMTXPWaFyaMWUm9CR" };
 
 function row(id: number, label: string): CurrentlyRow {
-  return { id, label, title: `Saved ${id}`, subtitle: null, url: null, imageURL: null, shown: true, sort: id };
+  return { id, label, title: `Saved ${id}`, subtitle: null, url: null, imageURL: null, source: null, shown: true, sort: id };
 }
 
 describe("withNowPlaying", () => {

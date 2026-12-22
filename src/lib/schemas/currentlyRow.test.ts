@@ -10,6 +10,7 @@ describe("currentlyRowSchema", () => {
     expect(row.subtitle).toBeNull();
     expect(row.url).toBeNull();
     expect(row.imageURL).toBeNull();
+    expect(row.source).toBeNull();
     expect(row.shown).toBe(false);
   });
 
