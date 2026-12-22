@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AlbumLookup } from "$lib/server/spotify/albums";
+import { spotifyURI, type SpotifyLookup, type SpotifyReference } from "$lib/server/spotify/items";
 import { renderMarkdown } from "./renderMarkdown";
 
 /** The text a browser shows for some HTML: the tags removed and the entities turned back into characters */
@@ -238,20 +238,20 @@ describe("renderMarkdown", () => {
     });
   });
 
-  describe("album cards", () => {
+  describe("song and album cards", () => {
     const id = "7EJ0OT5ZqybXxcYRa6mccM";
     const tag = `<div data-spotify-album="${id}"></div>`;
-    const found: AlbumLookup = {
+    const found: SpotifyLookup = {
       status: "found",
-      album: { id, name: "For Emma, Forever Ago", artists: ["Bon Iver", "S. Carey"], releaseYear: 2008, coverURL: "https://i.scdn.co/image/300" },
+      item: { name: "For Emma, Forever Ago", artists: ["Bon Iver", "S. Carey"], albumName: null, releaseYear: 2008, coverURL: "https://i.scdn.co/image/300" },
     };
 
-    function lookUpWith(lookup: AlbumLookup) {
-      return async (ids: string[]) => new Map(ids.map(albumID => [albumID, lookup]));
+    function lookUpWith(lookup: SpotifyLookup) {
+      return async (references: SpotifyReference[]) => new Map(references.map(reference => [spotifyURI(reference), lookup]));
     }
 
-    function render(markdown: string, lookup: AlbumLookup = found, showProblems = false): Promise<string> {
-      return renderMarkdown(markdown, { lookUpAlbums: lookUpWith(lookup), showProblems });
+    function render(markdown: string, lookup: SpotifyLookup = found, showProblems = false): Promise<string> {
+      return renderMarkdown(markdown, { lookUpSpotifyItems: lookUpWith(lookup), showProblems });
     }
 
     it("shows the cover, name, artists, year and one link to the album", async () => {
@@ -296,9 +296,9 @@ describe("renderMarkdown", () => {
     });
 
     it("escapes the details from Spotify", async () => {
-      const lookup: AlbumLookup = {
+      const lookup: SpotifyLookup = {
         status: "found",
-        album: { id, name: "<b>Live</b>", artists: ['"><script>alert(1)</script>'], releaseYear: 2008, coverURL: 'https://i.scdn.co/"onerror="steal()' },
+        item: { name: "<b>Live</b>", artists: ['"><script>alert(1)</script>'], albumName: null, releaseYear: 2008, coverURL: 'https://i.scdn.co/"onerror="steal()' },
       };
       const html = await render(tag, lookup);
 
@@ -332,8 +332,8 @@ describe("renderMarkdown", () => {
     });
 
     it("keeps the cover's place in a card for an album with no cover", async () => {
-      const album = { id, name: "Bare", artists: [], releaseYear: 2008, coverURL: null };
-      const html = await render(tag, { status: "found", album });
+      const item = { name: "Bare", artists: [], albumName: null, releaseYear: 2008, coverURL: null };
+      const html = await render(tag, { status: "found", item });
 
       expect(html).toContain('<span class="album-card-cover"></span>');
       expect(visibleText(html)).toContain("Bare");
@@ -343,7 +343,7 @@ describe("renderMarkdown", () => {
       ["a value that isn't an album", '<div data-spotify-album="not an album"></div>', "not an album"],
       ["an album Spotify doesn't know", tag, id],
     ])("for %s", (_, markdown, shownValue) => {
-      const lookup: AlbumLookup = { status: "unknown" };
+      const lookup: SpotifyLookup = { status: "unknown" };
 
       it("shows nothing on the public page", async () => {
         expect(await render(markdown, lookup)).toBe("");
@@ -357,6 +357,44 @@ describe("renderMarkdown", () => {
       });
     });
 
+    describe("for a song", () => {
+      const songTag = `<div data-spotify-track="${id}"></div>`;
+      const song: SpotifyLookup = {
+        status: "found",
+        item: { name: "Holocene", artists: ["Bon Iver", "S. Carey"], albumName: "Bon Iver, Bon Iver", releaseYear: 2011, coverURL: "https://i.scdn.co/image/300" },
+      };
+
+      it("shows the cover, name, artists, album and one link to the song", async () => {
+        const html = await render(songTag, song);
+
+        expect(html.match(/<a /g)).toHaveLength(1);
+        expect(html).toContain('class="album-card song-card"');
+        expect(html).toContain(`href="https://open.spotify.com/track/${id}"`);
+        expect(html).toContain('src="https://i.scdn.co/image/300"');
+        expect(visibleText(html)).toContain("Holocene");
+        expect(visibleText(html)).toContain("Bon Iver, S. Carey\u00a0· Bon Iver, Bon Iver");
+      });
+
+      it("looks up a song and an album with the same ID separately", async () => {
+        const lookUpSpotifyItems = vi.fn(lookUpWith(song));
+
+        await renderMarkdown(`${tag}\n${songTag}`, { lookUpSpotifyItems });
+
+        expect(lookUpSpotifyItems).toHaveBeenCalledWith([
+          { kind: "album", id },
+          { kind: "track", id },
+        ]);
+      });
+    });
+
+    it.each([
+      ["a song link in an album tag", `<div data-spotify-album="https://open.spotify.com/track/${id}"></div>`],
+      ["an album link in a song tag", `<div data-spotify-track="https://open.spotify.com/album/${id}"></div>`],
+    ])("shows a note for %s in the editor, and nothing on the public page", async (_, markdown) => {
+      expect(await render(markdown, found, true)).toContain('class="album-problem"');
+      expect(await render(markdown)).toBe("");
+    });
+
     it("escapes the value in the editor's note", async () => {
       const html = await render('<div data-spotify-album="<img src=x onerror=steal()>"></div>', found, true);
 
@@ -364,11 +402,11 @@ describe("renderMarkdown", () => {
     });
 
     it("only looks up well-formed IDs", async () => {
-      const lookUpAlbums = vi.fn(lookUpWith(found));
+      const lookUpSpotifyItems = vi.fn(lookUpWith(found));
 
-      await renderMarkdown(`<div data-spotify-album="half typed"></div>\n\n${tag}`, { lookUpAlbums });
+      await renderMarkdown(`<div data-spotify-album="half typed"></div>\n\n${tag}`, { lookUpSpotifyItems });
 
-      expect(lookUpAlbums).toHaveBeenCalledWith([id]);
+      expect(lookUpSpotifyItems).toHaveBeenCalledWith([{ kind: "album", id }]);
     });
   });
 
