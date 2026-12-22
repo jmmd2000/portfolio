@@ -42,8 +42,8 @@ export default defineConfig({
           "frame-ancestors": ["none"],
         },
       },
-      // Every stylesheet is under 12kB, so all of a page's CSS goes in the HTML and nothing blocks the first paint
-      inlineStyleThreshold: 12_288,
+      // Every stylesheet is under 16kB, so all of a page's CSS goes in the HTML and nothing blocks the first paint
+      inlineStyleThreshold: 16_384,
       typescript: {
         // Type-check and lint the db scripts and drizzle config along with the app
         config: tsconfig => {

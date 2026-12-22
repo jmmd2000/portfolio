@@ -1,15 +1,15 @@
 <!--
   @component
-  Plum's red band on the home page: how she is, her pen, and a grid of four buttons beside it. Feed, Pet and Play
-  each show the level they change, and Throw her ball shows her ball, until she's out with it, and how many times it was
-  thrown. The visitor can swap the pen to a photo of the real Plum and back. Every visitor shares her. The band asks the server how she is
-  every 10 seconds while the tab is visible, and shows what other visitors did. Under the pen, a message after an
-  action shows for 10 seconds, then the line goes back to when she was last fed. Awake, she blinks every
-  few seconds and plays a short animation now and then. Asleep, her ear flicks now and then. The visitor can let
+  Plum's red band on the home page: how she is, her pen, and a grid of four buttons beside it. Feed, Pet and Play each
+  show the level they change, and Throw her ball shows her ball, until she's out with it, and how many times it was
+  thrown. The visitor can swap the pen to a photo of the real Plum and back. Every visitor shares her. The band asks
+  the server how she is every 10 seconds while the tab is visible, and shows what other visitors did. Under the pen, a
+  message after an action shows for 10 seconds, then the line goes back to when she was last fed. Awake, she blinks
+  every few seconds and plays a short animation now and then. Asleep, her ear flicks now and then. The visitor can let
   her out to chase her ball around the window, which wakes her if she's asleep, and leaves the pen empty and the
   actions off until she's back. Each throw updates her levels.
-  None of this moves if the visitor asks for reduced motion. With no `plum` (her data couldn't load) she shows
-  asleep with the buttons off.
+  None of this moves if the visitor asks for reduced motion. With no `plum` (her data couldn't load) she shows asleep
+  with the buttons off.
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -455,47 +455,45 @@
 <section class="plum red-block" aria-labelledby="plum-heading" bind:this={band}>
   <h2 class="section-title" id="plum-heading">Plum</h2>
   <h3 class="mood">{out ? outMessages.mood : latest ? moodLine(latest) : "She's asleep"}</h3>
-  <div>
-    <div class="pen">
-      <div class="yard" bind:this={yard}>
-        {#if !showingPhoto}
-          <PlumSprite sheet={penSprites[sprite.name]} frame={sprite.frame} loop={sprite.loop} label="Plum, {spriteDescriptions[sprite.name]}" />
-        {:else if realPlumPhotoURL}
-          <img class="photo" src={realPlumPhotoURL} alt={realPlumPhotoDescription} />
-        {:else}
-          <p class="photo">Nothing here yet.</p>
-        {/if}
-        <div class="shutter" bind:this={shutter} aria-hidden="true"></div>
-      </div>
-      <div class="controls">
-        <!-- Unavailable for a moment is aria-disabled, because a disabled button loses keyboard focus -->
-        {#each plumActions as action (action)}
-          <button type="button" class="control" disabled={!ready || !latest} aria-disabled={!canDo(action)} onclick={() => doAction(action)}>
-            <span class="control-name">{actionNames[action]}</span>
-            {#if latest}
-              <span class="meter" aria-hidden="true"><span style:transform="scaleX({statLevel(action) / 100})"></span></span>
-              <span class="note">
-                {statNames[actionStats[action]]}
-                {statLevel(action)}%{#if secondsLeft(action) > 0}, <span class="wait">again in {secondsLeft(action)}s</span>{/if}
-              </span>
-            {/if}
-          </button>
-        {/each}
-        <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={toggleOut}>
-          <span class="control-name">{out ? "Call her back" : "Throw her ball"}</span>
-          <span class="ball" class:gone={out} aria-hidden="true"><PlumSprite sheet={ballSheet} frame={2} label="Her ball" /></span>
-          {#if latest}<span class="note">{throwsNote}</span>{/if}
+  <div class="pen">
+    <div class="yard" bind:this={yard}>
+      {#if !showingPhoto}
+        <PlumSprite sheet={penSprites[sprite.name]} frame={sprite.frame} loop={sprite.loop} label="Plum, {spriteDescriptions[sprite.name]}" />
+      {:else if realPlumPhotoURL}
+        <img class="photo" src={realPlumPhotoURL} alt={realPlumPhotoDescription} />
+      {:else}
+        <p class="photo">Nothing here yet.</p>
+      {/if}
+      <div class="shutter" bind:this={shutter} aria-hidden="true"></div>
+    </div>
+    <div class="controls">
+      <!-- Unavailable for a moment is aria-disabled, because a disabled button loses keyboard focus -->
+      {#each plumActions as action (action)}
+        <button type="button" class="control" disabled={!ready || !latest} aria-disabled={!canDo(action)} onclick={() => doAction(action)}>
+          <span class="control-name">{actionNames[action]}</span>
+          {#if latest}
+            <span class="meter" aria-hidden="true"><span style:transform="scaleX({statLevel(action) / 100})"></span></span>
+            <span class="note">
+              {statNames[actionStats[action]]}
+              {statLevel(action)}%{#if secondsLeft(action) > 0}, <span class="wait">again in {secondsLeft(action)}s</span>{/if}
+            </span>
+          {/if}
         </button>
-      </div>
+      {/each}
+      <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={toggleOut}>
+        <span class="control-name">{out ? "Call her back" : "Throw her ball"}</span>
+        <span class="ball" class:gone={out} aria-hidden="true"><PlumSprite sheet={ballSheet} frame={2} label="Her ball" /></span>
+        {#if latest}<span class="note">{throwsNote}</span>{/if}
+      </button>
     </div>
-    <div class="under">
-      <p class="message">
-        <span role="status">{message}</span>
-        <!-- Not announced: it changes every minute as the time goes on -->
-        {#if !message}<span>{lastFedText}</span>{/if}
-      </p>
-      <button type="button" class="photo-toggle" disabled={!ready} onclick={togglePhoto}>{showingPhoto ? "Back to pixel Plum" : "See the real Plum"}</button>
-    </div>
+  </div>
+  <div class="under">
+    <p class="message">
+      <span role="status">{message}</span>
+      <!-- Not announced: it changes every minute as the time goes on -->
+      {#if !message}<span>{lastFedText}</span>{/if}
+    </p>
+    <button type="button" class="photo-toggle" disabled={!ready} onclick={togglePhoto}>{showingPhoto ? "Back to pixel Plum" : "See the real Plum"}</button>
   </div>
   {#if out}
     <PlumChase penX={outFromX} onhome={() => (out = false)} onthrow={saveThrow} bind:this={chase} />
