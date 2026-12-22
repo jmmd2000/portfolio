@@ -207,3 +207,22 @@ test("going back in the browser from one article to another shows the right text
   await expect(page.getByLabel("Title")).toHaveValue("How the sand falls");
   await expect(page.getByLabel("Body")).toHaveValue(savedBody);
 });
+
+test("a refused save moves focus to the title or the body, with its error as the description", async ({ page }) => {
+  await openArticle(page);
+  const title = page.getByLabel("Title", { exact: true });
+  const body = page.getByLabel("Body");
+  const savedTitle = await title.inputValue();
+
+  await title.fill("");
+  await body.fill("a".repeat(100_001));
+  await page.keyboard.press("Control+s");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription(/title/);
+
+  await title.fill(savedTitle);
+  await page.keyboard.press("Control+s");
+  await expect(body).toBeFocused();
+  await expect(body).toHaveAccessibleDescription(/100,000/);
+  await expect(title).toHaveAccessibleDescription("");
+});
