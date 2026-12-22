@@ -48,14 +48,8 @@ export function clearDraft(articleID: number): void {
   }
 }
 
-/**
- * Whether a kept draft is worth offering: it's newer than the last save and its text differs from what's saved.
- * It compares the browser's clock with the server's, which is close enough for one person on their own devices.
- */
-export function isWorthRestoring(draft: ArticleDraft, saved: DraftText, savedAt: Date): boolean {
-  if (draft.savedAt <= savedAt) return false;
-
-  return draft.title !== saved.title || draft.summary !== saved.summary || draft.body !== saved.body;
+export function hasSameText(first: DraftText, second: DraftText): boolean {
+  return first.title === second.title && first.summary === second.summary && first.body === second.body;
 }
 
 /** When the draft was kept, in Irish time, like "14:05 on 13 October" */

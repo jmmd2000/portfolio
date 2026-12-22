@@ -45,3 +45,11 @@ export async function openEditor(page: Page, title = "How the sand falls"): Prom
   await page.waitForURL(/\/admin\/articles\/\d+$/);
   await page.waitForLoadState("networkidle");
 }
+
+/** The draft the editor keeps in the browser, or null */
+export function keptDraft(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const key = Object.keys(localStorage).find(storedKey => storedKey.startsWith("article-draft-"));
+    return key ? localStorage.getItem(key) : null;
+  });
+}

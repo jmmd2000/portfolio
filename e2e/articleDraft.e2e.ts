@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createAdmin, logIn } from "./adminSession";
-import { insertArticle } from "./articles";
+import { insertArticle, keptDraft } from "./articles";
 import { expect, test } from "./fixtures";
 
 async function openArticleEditor(page: Page): Promise<void> {
@@ -10,14 +10,6 @@ async function openArticleEditor(page: Page): Promise<void> {
   await page.goto("/admin/articles");
   await page.getByRole("link", { name: "How the sand falls" }).click();
   await page.getByLabel("Body").waitFor();
-}
-
-/** The draft the editor keeps in the browser, or null */
-function keptDraft(page: Page): Promise<string | null> {
-  return page.evaluate(() => {
-    const key = Object.keys(localStorage).find(storedKey => storedKey.startsWith("article-draft-"));
-    return key ? localStorage.getItem(key) : null;
-  });
 }
 
 test("unsaved writing survives a reload and can be restored", async ({ page }) => {
