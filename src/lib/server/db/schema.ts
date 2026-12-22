@@ -129,16 +129,6 @@ export const spotifyItems = pgTable("spotify_items", {
   fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Not used. The details of songs and albums are in `spotify_items` */
-export const spotifyAlbums = pgTable("spotify_albums", {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  artists: text().array().notNull(),
-  releaseYear: integer().notNull(),
-  coverURL: text(),
-  fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-
 /** Running totals, one row per name, such as "visitors" */
 export const counters = pgTable("counters", {
   name: text().primaryKey(),
