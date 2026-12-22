@@ -16,9 +16,11 @@
     frame?: number;
     /** False plays the frames once and stays on the last */
     loop?: boolean;
+    /** Adds a rim one sprite pixel wide in the dark theme, so the black cat and her ball show on a dark page */
+    rim?: boolean;
   }
 
-  let { sheet, label, frame, loop = true }: Props = $props();
+  let { sheet, label, frame, loop = true, rim = false }: Props = $props();
 
   let playingFrame = $state(0);
 
@@ -51,6 +53,7 @@
 
 <div
   class="sprite"
+  class:rim
   role="img"
   aria-label={label}
   data-frame={shownFrame}
@@ -65,5 +68,12 @@
   .sprite {
     background-repeat: no-repeat;
     image-rendering: pixelated;
+  }
+
+  .rim {
+    --rim-width: calc(var(--plum-scale, 6) * 1px);
+
+    filter: drop-shadow(var(--rim-width) 0 0 var(--sprite-rim)) drop-shadow(calc(var(--rim-width) * -1) 0 0 var(--sprite-rim)) drop-shadow(0 var(--rim-width) 0 var(--sprite-rim))
+      drop-shadow(0 calc(var(--rim-width) * -1) 0 var(--sprite-rim));
   }
 </style>

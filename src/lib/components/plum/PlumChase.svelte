@@ -143,7 +143,7 @@
       class:facing-left={chase.plum.facing === "left"}
       style:transform="translate({chase.plum.x - (plumSheet.frameWidth / 2) * playground.pixel}px, {playground.height - plumSheet.frameHeight * playground.pixel}px)"
     >
-      <PlumSprite sheet={plumSheet} frame={plumFrame} label="Plum" />
+      <PlumSprite sheet={plumSheet} frame={plumFrame} label="Plum" rim />
     </div>
     <!-- A toy for the pointer only. The whole layer is hidden from screen readers -->
     <div
@@ -159,7 +159,7 @@
       onpointercancel={drop}
       onlostpointercapture={drop}
     >
-      <PlumSprite sheet={ballSheet} frame={ballFrame(chase.ball.x, playground)} label="Plum's ball" />
+      <PlumSprite sheet={ballSheet} frame={ballFrame(chase.ball.x, playground)} label="Plum's ball" rim />
     </div>
     {#if showHint && hint}
       <div class="throw-hint" data-side={hint.side} style:--notch-x="{hint.notchX}px" style:transform="translate({hint.x}px, {hint.y}px)" bind:offsetWidth={hintWidth} bind:offsetHeight={hintHeight}>
@@ -183,9 +183,6 @@
     position: absolute;
     top: 0;
     left: 0;
-    /* A rim one sprite pixel wide, so the black cat and ball show on a dark page */
-    filter: drop-shadow(calc(var(--plum-scale) * 1px) 0 0 var(--sprite-rim)) drop-shadow(calc(var(--plum-scale) * -1px) 0 0 var(--sprite-rim))
-      drop-shadow(0 calc(var(--plum-scale) * 1px) 0 var(--sprite-rim)) drop-shadow(0 calc(var(--plum-scale) * -1px) 0 var(--sprite-rim));
   }
 
   .facing-left :global(.sprite) {

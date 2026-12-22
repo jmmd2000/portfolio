@@ -16,16 +16,17 @@
   import { trackEvent } from "$lib/analytics";
   import { isHungry, moodLine, restingSprite } from "$lib/plum/plumMood";
   import { plumActions, type PlumAction, type PlumStats } from "$lib/plum/plumRules";
-  import { actionResultSchema, plumStateSchema, type ActionOutcome, type CooldownsLeft, type PlumState } from "$lib/schemas/plumState";
+  import { actionResultSchema, type ActionOutcome, type CooldownsLeft, type PlumState } from "$lib/schemas/plumState";
   import { actionsByOthers } from "./actionsByOthers";
   import { ballSheet, chaseSprites } from "./chaseSprites";
   import { gazeAt, gazeFrame, type GazeDirection } from "./gaze";
   import { idleAnimations, penSprites, type IdleAnimation, type PenSprite } from "./penSprites";
   import { coolingMessage, doneMessage, hungryMessages, othersMessages, othersSleepMessages, outMessages, refusalMessages, sleepMessages, unreachableMessage } from "./plumMessages";
-  import PlumChase from "./PlumChase.svelte";
+  import PlumOuting from "./PlumOuting.svelte";
   import PlumSprite from "./PlumSprite.svelte";
   import { lastFedLine } from "./lastFed";
   import { realPlumPhotoDescription, realPlumPhotoURL } from "./realPlumPhoto";
+  import { requestPlum } from "./requestPlum";
 
   interface Props {
     plum: PlumState | null;
@@ -83,9 +84,7 @@
   let gaze = $state<GazeDirection | null>(null);
   let showingPhoto = $state(false);
   let out = $state(false);
-  /** The middle of her pen across the window when she was let out, where she jumps out */
-  let outFromX = $state(0);
-  let chase = $state<ReturnType<typeof PlumChase>>();
+  let outing = $state<ReturnType<typeof PlumOuting>>();
 
   let band = $state<HTMLElement>();
   let yard = $state<HTMLElement>();
@@ -250,10 +249,7 @@
   /** Asks how she is now. If that fails she stays as she was, and the next check tries again */
   async function check(): Promise<void> {
     try {
-      const response = await fetch("/api/plum");
-      if (!response.ok) return;
-
-      const state = plumStateSchema.parse(await response.json());
+      const state = await requestPlum("/api/plum");
       const expected = { feed: secondsLeft("feed"), pet: secondsLeft("pet"), play: secondsLeft("play") };
       const othersAction = actionsByOthers(expected, state.cooldowns).at(-1);
       const before = latest;
@@ -329,61 +325,6 @@
     const photo = new Image();
     photo.src = realPlumPhotoURL;
     await photo.decode().catch(() => undefined);
-  }
-
-  /** The middle of her pen across the window */
-  function penX(): number {
-    if (!yard) return window.innerWidth / 2;
-    const yardBox = yard.getBoundingClientRect();
-    return yardBox.left + yardBox.width / 2;
-  }
-
-  /** Lets her out to chase her ball, waking her first if she's asleep, or calls her back once she's out. She stays in with reduced motion */
-  async function toggleOut(): Promise<void> {
-    if (busy) return;
-    if (out) {
-      chase?.callBack(penX());
-      return;
-    }
-    if (reducedMotion) {
-      say(outMessages.reducedMotion);
-      return;
-    }
-    if (latest?.sleep && !(await wakeHer())) return;
-
-    outFromX = penX();
-    out = true;
-    trackEvent({ name: "plum-action", data: { action: "out" } });
-  }
-
-  /** Wakes her on the server. Returns false and says so if that fails, so she stays in */
-  async function wakeHer(): Promise<boolean> {
-    busy = true;
-    try {
-      const response = await fetch("/api/plum/wake", { method: "POST" });
-      if (!response.ok) throw new Error(`The server answered ${response.status}`);
-
-      remember(plumStateSchema.parse(await response.json()));
-      say(sleepMessages.woken);
-      return true;
-    } catch {
-      say(unreachableMessage);
-      return false;
-    } finally {
-      busy = false;
-    }
-  }
-
-  /** Counts a throw on the server and shows the new total and levels. A refused or failed throw is skipped */
-  async function saveThrow(): Promise<void> {
-    try {
-      const response = await fetch("/api/plum/throws", { method: "POST" });
-      if (!response.ok) return;
-
-      remember(plumStateSchema.parse(await response.json()));
-    } catch {
-      // The next check brings the total up to date
-    }
   }
 
   /** Turns her head towards the pointer while it's over the band */
@@ -480,7 +421,7 @@
           {/if}
         </button>
       {/each}
-      <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={toggleOut}>
+      <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={() => outing?.toggle()}>
         <span class="control-name">{out ? "Call her back" : "Throw her ball"}</span>
         <span class="ball" class:gone={out} aria-hidden="true"><PlumSprite sheet={ballSheet} frame={2} label="Her ball" /></span>
         {#if latest}<span class="note">{throwsNote}</span>{/if}
@@ -495,9 +436,7 @@
     </p>
     <button type="button" class="photo-toggle" disabled={!ready} onclick={togglePhoto}>{showingPhoto ? "Back to pixel Plum" : "See the real Plum"}</button>
   </div>
-  {#if out}
-    <PlumChase penX={outFromX} onhome={() => (out = false)} onthrow={saveThrow} bind:this={chase} />
-  {/if}
+  <PlumOuting plum={latest} place={yard} bind:out bind:busy onstate={remember} onmessage={say} bind:this={outing} />
 </section>
 
 <style>
