@@ -21,7 +21,7 @@ export interface RateLimiter {
  * An in-memory, sliding-window rate limiter. Each key keeps the times of its recent attempts, and an
  * attempt stops counting once it is older than the window.
  *
- * Callers key it on the client IP from `event.getClientAddress()`.
+ * Callers key it on `visitorAddress(event.getClientAddress())`, so a whole IPv6 network shares one key.
  */
 export function createRateLimiter({ maxAttempts, windowMs }: RateLimiterOptions): RateLimiter {
   const attemptTimesByKey = new Map<string, number[]>();
