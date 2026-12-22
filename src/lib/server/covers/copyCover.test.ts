@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { maxUploadBytes } from "$lib/images/limits";
 import { downloadCover, isCoverHost, RefusedCover } from "./copyCover";
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
 const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 
-/** A fetch that answers each address from `answers`, and records every address it was asked for */
+/** A fetch that answers each address from `answers`, and records every address it was asked for. Like the real one, it follows redirects itself unless told not to */
 function fakeFetch(answers: Record<string, () => Response>) {
   const asked: string[] = [];
-  const fetchFunction = async (input: string | URL | Request): Promise<Response> => {
+  const fetchFunction = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     asked.push(url);
     const answer = answers[url];
-    return answer ? answer() : new Response(null, { status: 404 });
+    const response = answer ? answer() : new Response(null, { status: 404 });
+
+    const location = response.headers.get("location");
+    if (location && init?.redirect !== "manual") return fetchFunction(location, init);
+    return response;
   };
   return { fetchFunction, asked };
 }
@@ -71,6 +76,18 @@ describe("downloadCover", () => {
     });
 
     await expect(downloadCover("https://archive.org/a", fetchFunction)).rejects.toThrow(RefusedCover);
+  });
+
+  it("refuses a file over 10 MB, whether or not its size is given first", async () => {
+    const tooBig = new Uint8Array(maxUploadBytes + 1);
+    tooBig.set(jpeg);
+    const { fetchFunction } = fakeFetch({
+      "https://i.scdn.co/image/size-given": () => new Response(jpeg, { headers: { "content-length": String(maxUploadBytes + 1) } }),
+      "https://i.scdn.co/image/size-missing": () => new Response(tooBig),
+    });
+
+    await expect(downloadCover("https://i.scdn.co/image/size-given", fetchFunction)).rejects.toThrow(RefusedCover);
+    await expect(downloadCover("https://i.scdn.co/image/size-missing", fetchFunction)).rejects.toThrow(RefusedCover);
   });
 
   it("refuses an SVG, which no source serves as a cover", async () => {

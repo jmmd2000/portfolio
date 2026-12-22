@@ -1,17 +1,8 @@
-import type { Page } from "@playwright/test";
 import { createAdmin, logIn } from "./adminSession";
-import { insertArticle } from "./articles";
+import { insertArticle, openEditor } from "./articles";
 import { expect, test } from "./fixtures";
 
 const previewURL = "**/api/admin/markdown-preview";
-
-async function openArticleEditor(page: Page): Promise<void> {
-  await insertArticle({ published: false, publishedAt: null });
-  await createAdmin();
-  await logIn(page);
-  await page.goto("/admin/articles");
-  await page.getByRole("link", { name: "How the sand falls" }).click();
-}
 
 test("the preview endpoint refuses a signed-out visitor", async ({ request }) => {
   const response = await request.post("/api/admin/markdown-preview", { data: { markdown: "## Hello" } });
@@ -29,7 +20,10 @@ test("the preview endpoint refuses a request without markdown", async ({ page })
 });
 
 test("a slow preview can't replace a newer one", async ({ page }) => {
-  await openArticleEditor(page);
+  await insertArticle({ published: false, publishedAt: null });
+  await createAdmin();
+  await logIn(page);
+  await openEditor(page);
 
   let releaseFirst = (): void => {};
   const firstHeld = new Promise<void>(resolve => (releaseFirst = resolve));
@@ -55,7 +49,10 @@ test("a slow preview can't replace a newer one", async ({ page }) => {
 });
 
 test("a failed preview says so, and the next keystroke tries again", async ({ page }) => {
-  await openArticleEditor(page);
+  await insertArticle({ published: false, publishedAt: null });
+  await createAdmin();
+  await logIn(page);
+  await openEditor(page);
   await page.route(previewURL, route => route.fulfill({ status: 500 }));
 
   const preview = page.getByRole("region", { name: "Preview" });

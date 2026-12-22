@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 import { adminEmail, adminPassword, createAdmin, logIn } from "./adminSession";
-import { expect, test } from "./fixtures";
+import { expect, keepOffOtherSites, test } from "./fixtures";
 
 test.beforeEach(async () => {
   await createAdmin();
@@ -106,6 +106,7 @@ test("the admin can change the password, but only with the current one", async (
 
 test("changing the password signs out every other session", async ({ page, browser }) => {
   const otherDevice = await browser.newPage();
+  await keepOffOtherSites(otherDevice);
   await logIn(page);
   await logIn(otherDevice);
 

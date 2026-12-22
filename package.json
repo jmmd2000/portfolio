@@ -1,7 +1,7 @@
 {
   "name": "portfolio",
   "private": true,
-  "version": "1.9.8",
+  "version": "1.9.9",
   "type": "module",
   "packageManager": "pnpm@11.14.0",
   "engines": {
@@ -31,7 +31,7 @@
     "create-admin": "tsx scripts/create-admin.ts",
     "reset-password": "tsx scripts/reset-password.ts",
     "spotify-token": "tsx scripts/spotify-token.ts",
-    "deadcode": "knip"
+    "deadcode": "NODE_ENV=test knip"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",

@@ -1,4 +1,4 @@
 {
   "*": "prettier --write --ignore-unknown",
-  "*.{js,ts,svelte}": "eslint --fix"
+  "*.{js,mjs,ts,svelte}": "eslint --fix"
 }
