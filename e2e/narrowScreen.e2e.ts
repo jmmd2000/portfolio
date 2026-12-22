@@ -44,3 +44,20 @@ test("a project's edit page doesn't scroll sideways at 320px", async ({ page }) 
 
   expect(await sidewaysOverflow(page)).toBe(0);
 });
+
+test("an article with long names and addresses doesn't scroll sideways at 320px, in full or in a list", async ({ page }) => {
+  const longName = "aFunctionNameWithNoPlaceToBreakThatRunsPastTheEdgeOfAPhone";
+  const address = `https://example.com/${longName}`;
+  await insertArticle({
+    slug: "long-names",
+    title: `The ${longName}`,
+    summary: address,
+    body: `Call \`${longName}()\` first.\n\n- See ${address}\n\n## ${longName}\n\n#### ${longName}\n\n> ${longName}`,
+  });
+
+  for (const path of ["/", "/articles", "/articles/long-names"]) {
+    await page.goto(path);
+    await expect(page.getByText(`The ${longName}`).first()).toBeVisible();
+    expect(await sidewaysOverflow(page), path).toBe(0);
+  }
+});

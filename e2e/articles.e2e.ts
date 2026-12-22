@@ -64,3 +64,20 @@ test("the home page lists the five newest published articles and links to all of
   await expect(writing.getByRole("listitem")).toHaveText([/Article 06/, /Article 05/, /Article 04/, /Article 03/, /Article 02/]);
   await expect(writing.getByRole("link", { name: /\b6\b/ })).toBeVisible();
 });
+
+test("a picture opens in the viewer, and the empty space beside it doesn't", async ({ page }) => {
+  // Every outside image is replaced with a picture of one pixel, so nearly all of its line is empty
+  await insertArticle({ body: "![A cat](https://example.com/cat.png)" });
+  await page.goto("/articles/how-the-sand-falls");
+  await page.waitForLoadState("networkidle");
+  const picture = page.getByRole("img", { name: "A cat" });
+  const viewer = page.getByRole("dialog", { name: "Enlarged image" });
+  await picture.scrollIntoViewIfNeeded();
+  const box = await picture.boundingBox();
+  if (!box) throw new Error("The picture isn't on the page");
+
+  await page.mouse.click(box.x + 200, box.y + box.height / 2);
+  await expect(viewer).toBeHidden();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(viewer).toBeVisible();
+});
