@@ -37,7 +37,7 @@
 <div class="site">
   <a class="skip-link label" href="#main">Skip to content</a>
   <!-- The home page leaves the name out of the bar, since its header shows the name just below -->
-  <header class="bar" class:home-bar={isHome}>
+  <header class="bar" class:home-bar={isHome} class:red-block={isHome}>
     {#if !isHome}
       <a class="home label" href={resolve("/")}>{siteName}</a>
     {/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
+  import { resolve } from "$app/paths";
   import { trackEvent } from "$lib/analytics";
   import { linkText } from "$lib/components/contact/linkText";
   import type { Social } from "$lib/server/content/socials";
@@ -32,9 +34,12 @@
         {/each}
       </ul>
     </div>
-    {#if visitorCount !== null}
-      <p class="visitors label">You are visitor {visitorCount.toLocaleString("en-GB")}</p>
-    {/if}
+    <div class="end">
+      {#if visitorCount !== null}
+        <p class="visitors label">You are visitor {visitorCount.toLocaleString("en-GB")}</p>
+      {/if}
+      <a class="admin" href={resolve("/admin")} aria-label="Admin"><LockKeyhole size="1.25rem" strokeWidth={2.25} aria-hidden="true" /></a>
+    </div>
   </div>
 </footer>
 
@@ -67,9 +72,29 @@
     gap: var(--space-2) var(--space-3);
   }
 
+  .end {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
   .visitors {
-    margin: 0;
     color: var(--muted);
+  }
+
+  /* 44px to tap. The margins hide the empty space around the icon, so the icon lines up with the page edge and the row stays as tall as its text */
+  .admin {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.75rem;
+    color: var(--muted);
+    transition: color var(--duration-quick) var(--ease-out);
+
+    &:focus-visible {
+      outline-offset: -6px;
+    }
   }
 
   .email {
@@ -85,8 +110,14 @@
     list-style: none;
   }
 
+  @media (hover: hover) {
+    .admin:hover {
+      color: var(--red);
+    }
+  }
+
   @media (hover: none) {
-    .row a {
+    .links a {
       display: inline-block;
       padding-block: var(--space-1);
     }

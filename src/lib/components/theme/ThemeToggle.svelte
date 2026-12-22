@@ -73,7 +73,7 @@
 
   @media (hover: hover) {
     .theme-toggle:hover {
-      color: var(--ink);
+      color: var(--theme-toggle-hover, var(--ink));
     }
   }
 

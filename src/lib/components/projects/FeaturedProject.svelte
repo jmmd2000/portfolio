@@ -6,9 +6,12 @@
 
   interface Props {
     project: Pick<Project, "id" | "title" | "description" | "imageURL" | "liveURL" | "liveLabel" | "sourceURL">;
+    /** Large puts the text beside the picture on a wide screen, instead of under it */
+    large: boolean;
+    imageLoading: "eager" | "lazy";
   }
 
-  let { project }: Props = $props();
+  let { project, large, imageLoading }: Props = $props();
 
   let imageFailed = $state(false);
 
@@ -17,17 +20,17 @@
   }
 </script>
 
-<article class="row">
+<article class="project" class:large>
   <span class="shot">
     {#if imageFailed}
       <span class="fallback" aria-hidden="true">{project.title}</span>
     {:else}
-      <img src={project.imageURL} alt="" width="1600" height="1000" loading="lazy" onerror={() => (imageFailed = true)} />
+      <img src={project.imageURL} alt="Screenshot of {project.title}" width="1600" height="1000" loading={imageLoading} onerror={() => (imageFailed = true)} />
     {/if}
   </span>
   <div>
-    <h3><a href="{resolve('/projects')}#project-{project.id}">{project.title}</a></h3>
-    <p>{project.description}</p>
+    <h3 class="item-name"><a href="{resolve('/projects')}#project-{project.id}">{project.title}</a></h3>
+    <p class="description">{project.description}</p>
     {#if project.liveURL || project.sourceURL}
       <ul class="links label">
         {#if project.liveURL}
@@ -48,19 +51,18 @@
 </article>
 
 <style>
-  .row {
+  .project {
     display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
-    gap: var(--space-3);
-    align-items: center;
-    padding-block: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
   }
 
+  /* A border and not an outline, so the picture's edge lines up with the text */
   .shot {
     display: grid;
     overflow: hidden;
     aspect-ratio: 16 / 10;
-    outline: var(--rule-row);
+    border: var(--rule-row);
     transition:
       transform 250ms var(--ease-out),
       box-shadow 250ms var(--ease-out);
@@ -77,30 +79,26 @@
   .fallback {
     display: grid;
     place-items: center;
-    padding: var(--space-1);
+    padding: var(--space-2);
     background: var(--ink);
     color: var(--paper);
     font-family: var(--font-display);
-    font-size: var(--type-label);
+    font-size: var(--type-large);
     font-weight: 900;
+    line-height: 1;
     text-align: center;
     text-transform: uppercase;
     overflow-wrap: anywhere;
   }
 
-  h3 {
-    font-size: var(--type-medium);
-    font-weight: 900;
-    overflow-wrap: anywhere;
-
-    a {
-      text-decoration-color: transparent;
-    }
+  h3 a {
+    text-decoration-color: transparent;
   }
 
-  p {
-    max-width: 52ch;
+  .description {
+    max-width: 30rem;
     margin-top: var(--space-1);
+    overflow-wrap: anywhere;
   }
 
   .links {
@@ -117,14 +115,34 @@
     }
   }
 
+  .large {
+    h3 {
+      font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+      line-height: 1.1;
+    }
+
+    .description {
+      font-size: 1.1875rem;
+      line-height: 1.45;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .large {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: var(--space-4);
+      align-items: end;
+    }
+  }
+
   /* The screenshot lifts when one of the project's links is in use */
-  .row:has(a:focus-visible) .shot {
+  .project:has(a:focus-visible) .shot {
     transform: translate(-6px, -6px);
     box-shadow: 6px 6px 0 var(--red);
   }
 
   @media (hover: hover) {
-    .row:has(a:hover) .shot {
+    .project:has(a:hover) .shot {
       transform: translate(-6px, -6px);
       box-shadow: 6px 6px 0 var(--red);
     }
@@ -134,11 +152,9 @@
     }
   }
 
-  @media (max-width: 47.5rem) {
-    .row {
-      grid-template-columns: 6rem minmax(0, 1fr);
-      gap: var(--space-2);
-      align-items: start;
+  @media print {
+    .shot {
+      break-inside: avoid;
     }
   }
 </style>

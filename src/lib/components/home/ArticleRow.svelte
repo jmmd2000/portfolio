@@ -1,48 +1,57 @@
 <script lang="ts">
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import { resolve } from "$app/paths";
   import type { ArticleListItem } from "$lib/server/content/articleList";
 
   interface Props {
-    article: Pick<ArticleListItem, "slug" | "title" | "date" | "dateTime" | "readingMinutes">;
+    article: Pick<ArticleListItem, "slug" | "title" | "dayAndMonth" | "dateTime" | "readingMinutes">;
   }
 
   let { article }: Props = $props();
 </script>
 
 <a class="row" href={resolve("/(site)/articles/[slug]", { slug: article.slug })}>
-  <h3>{article.title}</h3>
-  <span class="details"><time datetime={article.dateTime}>{article.date}</time> · {article.readingMinutes} minute read</span>
-  <span class="arrow" aria-hidden="true">→</span>
+  <time datetime={article.dateTime}>{article.dayAndMonth}</time>
+  <h3 class="item-name">{article.title}</h3>
+  <span class="minutes">{article.readingMinutes} minute read</span>
+  <span class="arrow"><ArrowRight size="1.75rem" strokeWidth={2.5} aria-hidden="true" /></span>
 </a>
 
 <style>
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: var(--space-4);
+    /* The first column fits the widest date, "28 Sept", so every title starts at the same place */
+    grid-template-columns: 9rem minmax(0, 1fr) auto auto;
+    column-gap: 1.5rem;
     align-items: center;
-    padding-block: var(--space-3);
+    padding-block: var(--space-2);
     text-decoration: none;
   }
 
-  h3 {
-    overflow-wrap: anywhere;
-    font-size: var(--type-medium);
+  time {
+    color: var(--red);
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.6vw, 3rem);
     font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  h3 {
     transition: color var(--duration-quick) var(--ease-out);
   }
 
-  .details {
+  .minutes {
     color: var(--muted);
     font-size: var(--type-small);
     font-weight: 600;
   }
 
   .arrow {
-    font-family: var(--font-display);
-    font-size: var(--type-medium);
-    font-weight: 900;
-    line-height: 1;
+    display: grid;
+    /* The icon has empty space around it, so this puts the arrow's tip on the page edge */
+    margin: 0 -0.25rem 0 0.5rem;
     transition:
       transform 250ms var(--ease-out),
       color var(--duration-quick) var(--ease-out);
@@ -63,7 +72,7 @@
       }
 
       .arrow {
-        transform: translateX(0.25em);
+        transform: translateX(0.25rem);
       }
     }
   }
@@ -71,15 +80,19 @@
   @media (max-width: 47.5rem) {
     .row {
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--space-1) var(--space-2);
+      column-gap: var(--space-2);
     }
 
-    .details {
+    h3 {
       grid-row: 2;
     }
 
+    .minutes {
+      grid-row: 3;
+    }
+
     .arrow {
-      grid-row: 1;
+      grid-row: 2;
       grid-column: 2;
     }
   }
