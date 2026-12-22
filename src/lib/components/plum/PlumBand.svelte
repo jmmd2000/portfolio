@@ -1,8 +1,8 @@
 <!--
   @component
   Plum's red band on the home page: how she is, her pen, and a grid of four buttons beside it. Feed, Pet and Play
-  each show the level they change, and Throw her ball shows how many times her ball was thrown. The visitor can swap
-  the pen to a photo of the real Plum and back. Every visitor shares her. The band asks the server how she is
+  each show the level they change, and Throw her ball shows her ball, until she's out with it, and how many times it was
+  thrown. The visitor can swap the pen to a photo of the real Plum and back. Every visitor shares her. The band asks the server how she is
   every 10 seconds while the tab is visible, and shows what other visitors did. Under the pen, a message after an
   action shows for 10 seconds, then the line goes back to when she was last fed. Awake, she blinks every
   few seconds and plays a short animation now and then. Asleep, her ear flicks now and then. The visitor can let
@@ -455,7 +455,7 @@
 <section class="plum red-block" aria-labelledby="plum-heading" bind:this={band}>
   <h2 class="section-title" id="plum-heading">Plum</h2>
   <h3 class="mood">{out ? outMessages.mood : latest ? moodLine(latest) : "She's asleep"}</h3>
-  <div class="pen-block">
+  <div>
     <div class="pen">
       <div class="yard" bind:this={yard}>
         {#if !showingPhoto}
@@ -483,6 +483,7 @@
         {/each}
         <button type="button" class="control out" disabled={!ready || !latest} aria-disabled={!ready || !latest || busy} onclick={toggleOut}>
           <span class="control-name">{out ? "Call her back" : "Throw her ball"}</span>
+          <span class="ball" class:gone={out} aria-hidden="true"><PlumSprite sheet={ballSheet} frame={2} label="Her ball" /></span>
           {#if latest}<span class="note">{throwsNote}</span>{/if}
         </button>
       </div>
@@ -518,17 +519,12 @@
     line-height: 0.95;
   }
 
-  .pen-block {
-    width: fit-content;
-    max-width: 100%;
-  }
-
   /* The 2px gaps show the ink background, so the pen and the buttons read as one block with ink lines between */
   .pen {
     display: grid;
-    grid-template-columns: 18rem minmax(0, 36rem);
+    grid-template-columns: 18rem minmax(0, 1fr);
     gap: 2px;
-    outline: var(--rule-row);
+    border: var(--rule-row);
     background: var(--ink);
   }
 
@@ -606,12 +602,29 @@
     }
   }
 
+  /* The ball has a column of its own, so it never covers the text */
   .out {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: stretch;
     background: var(--ink);
     color: var(--paper);
 
     &:focus-visible {
       outline-color: var(--paper);
+    }
+  }
+
+  .ball {
+    --plum-scale: 5;
+
+    grid-row: 1 / -1;
+    grid-column: 2;
+    align-self: end;
+
+    /* Out with her. Its space stays, so the button keeps its shape */
+    &.gone {
+      visibility: hidden;
     }
   }
 
@@ -663,6 +676,8 @@
   }
 
   .photo-toggle {
+    /* The padding is only for tapping, so the margin takes it off the space below the band */
+    margin-bottom: calc(var(--space-1) * -1);
     padding: var(--space-1) 0;
     border: none;
     background: none;
@@ -732,13 +747,33 @@
     .control:not(.out) .note {
       min-height: 2lh;
     }
+
+    /* "Throw her ball" can take two lines here where "Call her back" takes one */
+    .out .control-name {
+      min-height: 2lh;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .pen {
+      grid-template-columns: 26rem minmax(0, 1fr);
+    }
+  }
+
+  /* The ball moves up beside the name, so the note under them has the button's full width */
+  @media (max-width: 64rem) {
+    .ball {
+      --plum-scale: 4;
+
+      grid-row: 1;
+    }
+
+    .out .note {
+      grid-column: 1 / -1;
+    }
   }
 
   @media (max-width: 47.5rem) {
-    .pen-block {
-      width: auto;
-    }
-
     .pen {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -768,11 +803,6 @@
     /* Small enough for every mood to fit on one line */
     .mood {
       font-size: 1.5rem;
-    }
-
-    /* "Throw her ball" takes two lines here and "Call her back" may take one */
-    .out .control-name {
-      min-height: 2lh;
     }
   }
 </style>
