@@ -60,16 +60,18 @@ function inPhase(plum: ChasingPlum, phase: ChasePhase): ChasingPlum {
 
 /**
  * Starts a chase with her jumping out at `penX`, the middle of her pen across the window. The ball lies on the
- * bottom a little way in front of her, towards the middle of the window.
+ * bottom a little way in front of her, towards the middle of the window, or against the side if the window ends first.
  */
 export function letOut(penX: number, playground: Playground): Chase {
   const x = clampToPlayground(penX, playground);
   const facing = x < playground.width / 2 ? "right" : "left";
   const ballOffset = 60 * playground.pixel * (facing === "right" ? 1 : -1);
+  const radius = ballRadius(playground);
+  const ballX = Math.min(Math.max(x + ballOffset, radius), playground.width - radius);
 
   return {
     plum: { phase: "jumpingOut", x, facing, phaseSeconds: 0, homeX: null },
-    ball: { x: x + ballOffset, y: playground.height - ballRadius(playground), velocityX: 0, velocityY: 0 },
+    ball: { x: ballX, y: playground.height - radius, velocityX: 0, velocityY: 0 },
     ballHeld: false,
   };
 }
@@ -93,11 +95,16 @@ function moveTowards(plum: ChasingPlum, target: number, speed: number, playgroun
   return { plum: { ...plum, x: plum.x + Math.sign(distance) * stride, facing }, arrived: false };
 }
 
+/**
+ * Whether the ball is low, slow and close enough to pounce on. A ball by a side can be out of her reach, because she
+ * stays inside the window, so there the nearest she can get is close enough.
+ */
 function canPounce(plum: ChasingPlum, ball: Ball, playground: Playground): boolean {
-  const closeEnough = Math.abs(ball.x - plum.x) <= reach * playground.pixel;
+  const withinReach = Math.abs(ball.x - plum.x) <= reach * playground.pixel;
+  const asNearAsPossible = plum.x === clampToPlayground(ball.x, playground);
   const lowEnough = ball.y >= playground.height - ballRadius(playground) - pounceHeight * playground.pixel;
   const slowEnough = Math.abs(ball.velocityX) <= runSpeed * playground.pixel;
-  return closeEnough && lowEnough && slowEnough;
+  return (withinReach || asNearAsPossible) && lowEnough && slowEnough;
 }
 
 function nextPlum(plum: ChasingPlum, ball: Ball, ballHeld: boolean, playground: Playground): { plum: ChasingPlum; caught: boolean } {
