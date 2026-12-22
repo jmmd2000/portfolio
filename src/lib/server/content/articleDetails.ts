@@ -2,6 +2,7 @@ const wordsPerMinute = 230;
 const articleTimeZone = "Europe/Dublin";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: articleTimeZone });
+const dayAndMonthFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: articleTimeZone });
 const yearFormat = new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: articleTimeZone });
 const datePartsFormat = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: articleTimeZone });
 
@@ -24,6 +25,11 @@ export function hasDemo(markdown: string): boolean {
 /** The date an article shows, in Irish time, so the server and the browser always agree */
 export function formatArticleDate(date: Date): string {
   return dateFormat.format(date);
+}
+
+/** The day and short month in Irish time, such as "5 Nov" */
+export function formatDayAndMonth(date: Date): string {
+  return dayAndMonthFormat.format(date);
 }
 
 /** The date in Irish time as YYYY-MM-DD, the form a <time> element's datetime attribute needs */

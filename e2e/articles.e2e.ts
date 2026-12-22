@@ -54,9 +54,9 @@ test("an unpublished article's old address only redirects for the signed-in admi
 });
 
 test("the home page lists the five newest published articles and links to all of them", async ({ page }) => {
-  const writing = page.getByRole("region", { name: "Writing" });
+  const articles = page.getByRole("region", { name: "Articles" });
   await page.goto("/");
-  await expect(writing).toHaveCount(0);
+  await expect(articles).toHaveCount(0);
 
   const months = ["01", "02", "03", "04", "05", "06"];
   for (const month of months) {
@@ -65,8 +65,8 @@ test("the home page lists the five newest published articles and links to all of
   await insertArticle({ slug: "draft", title: "Draft", published: false, publishedAt: null });
   await page.reload();
 
-  await expect(writing.getByRole("listitem")).toHaveText([/Article 06/, /Article 05/, /Article 04/, /Article 03/, /Article 02/]);
-  await expect(writing.getByRole("link", { name: /\b6\b/ })).toBeVisible();
+  await expect(articles.getByRole("listitem")).toHaveText([/Article 06/, /Article 05/, /Article 04/, /Article 03/, /Article 02/]);
+  await expect(articles.getByRole("link", { name: /\b6\b/ })).toBeVisible();
 });
 
 test("a picture opens in the viewer, and the empty space beside it doesn't", async ({ page }) => {

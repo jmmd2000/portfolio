@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleDateTime, formatArticleDate, hasDemo, readingMinutes } from "./articleDetails";
+import { articleDateTime, formatArticleDate, formatDayAndMonth, hasDemo, readingMinutes } from "./articleDetails";
 
 describe("readingMinutes", () => {
   it("rounds up at 230 words a minute", () => {
@@ -40,6 +40,7 @@ describe("article dates", () => {
 
   it("shows the day in Irish time", () => {
     expect(formatArticleDate(justAfterMidnightInIreland)).toBe("1 July 2026");
+    expect(formatDayAndMonth(justAfterMidnightInIreland)).toBe("1 Jul");
     expect(articleDateTime(justAfterMidnightInIreland)).toBe("2026-07-01");
   });
 });
