@@ -5,15 +5,17 @@
   import type { SubmitFunction } from "@sveltejs/kit";
   import { tick, untrack } from "svelte";
   import { enhance } from "$app/forms";
+  import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ConfirmDelete from "$lib/components/admin/ConfirmDelete.svelte";
   import ArticleView from "$lib/components/articles/ArticleView.svelte";
-  import { clearDraft, formatDraftTime, isWorthRestoring, readDraft, writeDraft, type ArticleDraft } from "$lib/components/editor/articleDraft";
+  import { clearDraft, formatDraftTime, hasSameText, readDraft, writeDraft, type ArticleDraft, type DraftText } from "$lib/components/editor/articleDraft";
   import EditorPanel from "$lib/components/editor/EditorPanel.svelte";
   import { LivePreview } from "$lib/components/editor/livePreview.svelte";
   import MarkdownReference from "$lib/components/editor/MarkdownReference.svelte";
   import { applyMarkup, shortcutEntries, shortcutMarkup, type Markup } from "$lib/components/editor/markdownInsert";
   import { blockIndexAt } from "$lib/components/editor/previewBlock";
+  import { replaceText } from "$lib/components/editor/replaceText";
   import { savedTimeLabel } from "$lib/components/editor/savedTime";
   import Button from "$lib/components/form/Button.svelte";
   import Field from "$lib/components/form/Field.svelte";
@@ -24,50 +26,53 @@
 
   let { data, form }: PageProps = $props();
 
-  type ArticleValues = Record<"title" | "slug" | "summary" | "body" | "published", string>;
-  type DetailValues = Pick<ArticleValues, "slug" | "published">;
+  interface ArticleFields extends DraftText {
+    slug: string;
+    published: boolean;
+  }
 
-  const savedValues: ArticleValues = $derived({
+  const articleID = untrack(() => data.article.id);
+
+  const savedFields: ArticleFields = $derived({
     title: data.article.title,
     slug: data.article.slug,
     summary: data.article.summary,
     body: data.article.body,
-    published: data.article.published ? "on" : "",
+    published: data.article.published,
   });
 
-  // After a failed save, the form shows what was typed. Otherwise it shows what's saved
-  const values: ArticleValues = $derived(form?.values ? { ...savedValues, ...form.values } : savedValues);
+  /** What's saved, or what was typed when a save without JavaScript failed */
+  function firstFields(): ArticleFields {
+    if (!form?.values) return { ...savedFields };
+    return { ...savedFields, ...form.values, published: form.values.published === "on" };
+  }
 
-  // The writing fields and the details. Each resets to the values above when the page loads again, such as after a save
-  let title = $derived(values.title);
-  let summary = $derived(values.summary);
-  let body = $derived(values.body);
-  let details: DetailValues = $derived({ slug: values.slug, published: values.published });
+  const fields = $state(untrack(firstFields));
 
-  const currentValues: ArticleValues = $derived({ ...details, title, summary, body });
-
-  const changedFields = $derived(Object.keys(savedValues).filter(field => currentValues[field as keyof ArticleValues] !== savedValues[field as keyof ArticleValues]));
+  const hasChanges = $derived(!hasSameText(fields, savedFields) || fields.slug !== savedFields.slug || fields.published !== savedFields.published);
 
   // Set by a save: whether it turned a draft live, or found nothing to save. Typing clears both
   let justPublished = $state(false);
   let nothingToSave = $state(false);
+  // Set when a save or a delete got no proper answer, such as on a lost connection or an expired session
+  let problem = $state("");
 
   const status = $derived.by(() => {
+    if (problem !== "") return problem;
     if (form?.errors) return "Not saved. Fix the fields marked in red.";
-    if (changedFields.length > 0) return "Unsaved changes";
+    if (hasChanges) return "Unsaved changes";
     if (nothingToSave) return "Nothing to save.";
     if (justPublished) return "Published.";
     return form?.message ?? savedTimeLabel(data.article.updatedAt, new Date());
   });
 
-  const wordCount = $derived(body.split(/\s+/).filter(word => word !== "").length);
+  const wordCount = $derived(fields.body.split(/\s+/).filter(word => word !== "").length);
 
   const preview = new LivePreview(
     untrack(() => data.preview.html),
     untrack(() => data.preview.readingMinutes)
   );
 
-  const draftDelay = 1000;
   const cursorKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
   // Moving the cursor can scroll the body, and that scroll shouldn't move the preview away from the cursor's block
   const cursorScrollDelay = 500;
@@ -77,50 +82,31 @@
   let previewPane = $state<HTMLDivElement>();
   let shownPane = $state<"write" | "preview">("write");
   let offeredDraft = $state<ArticleDraft | null>(null);
-  let draftTimer: ReturnType<typeof setTimeout> | undefined;
   let cursorMovedAt = 0;
 
-  /** Reads the details from the form. The slug field and the switch can't bind to state, so the form holds their values */
-  function readDetails(): void {
-    if (!formElement) return;
-
-    const formData = new FormData(formElement);
-    const text = (name: string) => {
-      const value = formData.get(name);
-      return typeof value === "string" ? value : "";
-    };
-    details = { slug: text("slug"), published: text("published") };
-  }
-
-  /** Keeps the writing in the browser, or clears it once it matches what's saved */
-  function keepDraft(): void {
-    clearTimeout(draftTimer);
-    draftTimer = undefined;
-
-    if (title === savedValues.title && summary === savedValues.summary && body === savedValues.body) {
-      clearDraft(data.article.id);
+  /** Keeps the writing in the browser, unless it's the same as what's saved */
+  function keepDraft(saved: DraftText): void {
+    if (!hasSameText(fields, saved)) {
+      writeDraft(articleID, { title: fields.title, summary: fields.summary, body: fields.body, savedAt: new Date() });
       return;
     }
-    writeDraft(data.article.id, { title, summary, body, savedAt: new Date() });
+
+    // An offered draft may have been replaced by writing that's now undone or saved, so it's kept again
+    if (offeredDraft) writeDraft(articleID, offeredDraft);
+    else clearDraft(articleID);
   }
 
-  function keepPendingDraft(): void {
-    if (draftTimer !== undefined) keepDraft();
-  }
-
-  function scheduleDraft(): void {
-    clearTimeout(draftTimer);
-    draftTimer = setTimeout(keepDraft, draftDelay);
+  function handleSlugInput(event: Event & { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void {
+    fields.slug = event.currentTarget.value;
   }
 
   function handleSummaryInput(event: Event & { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void {
-    summary = event.currentTarget.value;
+    fields.summary = event.currentTarget.value;
   }
 
   function handleFormInput(): void {
     nothingToSave = false;
-    readDetails();
-    scheduleDraft();
+    keepDraft(savedFields);
   }
 
   /** Applies markup to the body at its selection, then puts the cursor back in the body with the new selection */
@@ -128,14 +114,11 @@
     if (!bodyField) return;
 
     cursorMovedAt = Date.now();
-    const result = applyMarkup({ text: body, start: bodyField.selectionStart, end: bodyField.selectionEnd }, markup);
-    body = result.text;
-    preview.schedule(body);
-    scheduleDraft();
     shownPane = "write";
-    // The body shows the new text once Svelte updates it, and only then can its selection be set
+    // The body can only be edited once Svelte shows its pane
     await tick();
-    bodyField.focus();
+    const result = applyMarkup({ text: bodyField.value, start: bodyField.selectionStart, end: bodyField.selectionEnd }, markup);
+    replaceText(bodyField, result.text);
     bodyField.setSelectionRange(result.start, result.end);
   }
 
@@ -143,17 +126,17 @@
   function restoreDraft(): void {
     if (!offeredDraft) return;
 
-    title = offeredDraft.title;
-    summary = offeredDraft.summary;
-    body = offeredDraft.body;
+    fields.title = offeredDraft.title;
+    fields.summary = offeredDraft.summary;
+    fields.body = offeredDraft.body;
     offeredDraft = null;
-    preview.schedule(body);
-    keepDraft();
+    preview.schedule(fields.body);
+    keepDraft(savedFields);
   }
 
   function discardDraft(): void {
     offeredDraft = null;
-    keepDraft();
+    keepDraft(savedFields);
   }
 
   function handleBodyKeydown(event: KeyboardEvent): void {
@@ -181,7 +164,7 @@
     const blocks = previewPane.querySelector(".markdown")?.children;
     if (!blocks || blocks.length === 0) return;
 
-    const index = Math.min(blockIndexAt(body, bodyField.selectionStart), blocks.length - 1);
+    const index = Math.min(blockIndexAt(fields.body, bodyField.selectionStart), blocks.length - 1);
     blocks[index].scrollIntoView({ block: "center" });
   }
 
@@ -205,62 +188,86 @@
   // A new render comes after typing, so the preview scrolls to the block being written
   $effect(() => {
     void preview.html;
-    untrack(followCursor);
+    if (document.activeElement === bodyField) untrack(followCursor);
   });
 
-  /** Keeps every field after a save, the way `keepValues` does, then clears the kept draft once it matches what's saved */
+  /** Shows the result of a save. SvelteKit takes focus away after one, so this gives it back */
+  async function showResult(update: () => Promise<void>): Promise<void> {
+    const focused = document.activeElement;
+    await update();
+    if (focused instanceof HTMLElement && document.activeElement === document.body) focused.focus({ preventScroll: true });
+  }
+
   const saveArticle: SubmitFunction = ({ action, cancel }) => {
-    if (action.search === "?/delete") {
-      clearTimeout(draftTimer);
-      clearDraft(data.article.id);
-    } else if (changedFields.length === 0 && !form?.errors) {
+    const deleting = action.search === "?/delete";
+    problem = "";
+    if (!deleting && !hasChanges && !form?.errors) {
       nothingToSave = true;
       cancel();
       return;
     }
 
+    const submitted = { ...fields };
     const wasPublished = data.article.published;
-    return async ({ update }) => {
-      await update({ reset: false });
-      justPublished = !wasPublished && data.article.published;
-      keepDraft();
+    return async ({ result, update }) => {
+      if (result.type === "error") {
+        problem = `${deleting ? "Not deleted" : "Not saved"}. Reconnect or log in again.`;
+        return;
+      }
+      // Only a delete redirects
+      if (result.type === "redirect") {
+        clearDraft(articleID);
+        await update();
+        return;
+      }
+
+      if (result.type === "success") {
+        keepDraft(submitted);
+        await invalidateAll();
+      }
+      await showResult(() => update({ reset: false, invalidateAll: false }));
+
+      // The form is gone if the editor was left during the save, and the page's data is another page's
+      if (!formElement || result.type !== "success") return;
+      justPublished = !wasPublished && savedFields.published;
+      // The server trims these. One that was typed in during the save keeps its newer text
+      if (fields.title === submitted.title) fields.title = savedFields.title;
+      if (fields.slug === submitted.slug) fields.slug = savedFields.slug;
+      if (fields.summary === submitted.summary) fields.summary = savedFields.summary;
     };
   };
 
   $effect(() => {
     untrack(() => {
-      const draft = readDraft(data.article.id);
-      if (draft && isWorthRestoring(draft, savedValues, data.article.updatedAt)) offeredDraft = draft;
+      const draft = readDraft(articleID);
+      if (draft && !hasSameText(draft, savedFields)) offeredDraft = draft;
     });
 
-    return () => {
-      preview.stop();
-      keepPendingDraft();
-    };
+    return () => preview.stop();
   });
 </script>
 
-<svelte:window onkeydown={handleKeydown} onpagehide={keepPendingDraft} />
+<svelte:window onkeydown={handleKeydown} />
 
 <PageHead title="Editing {data.article.title}" description="Write an article." noindex />
 
-<form class="editor" method="POST" action="?/save" bind:this={formElement} use:enhance={saveArticle} oninput={handleFormInput} onchange={readDetails}>
+<form class="editor" method="POST" action="?/save" bind:this={formElement} use:enhance={saveArticle} oninput={handleFormInput}>
   <header class="bar">
     <a class="back label" href={resolve("/admin/articles")}><ArrowLeft size="1.125em" aria-hidden="true" /> <span class="back-label">Articles</span></a>
 
     <div class="title-field">
-      <input class="title" name="title" aria-label="Title" placeholder="Title" bind:value={title} aria-invalid={form?.errors?.title ? true : undefined} />
+      <input class="title" name="title" aria-label="Title" placeholder="Title" bind:value={fields.title} aria-invalid={form?.errors?.title ? true : undefined} />
       {#if form?.errors?.title}
         <p class="field-error">{form.errors.title[0]}</p>
       {/if}
     </div>
 
     <div class="tools">
-      <p class="status" class:error={form?.errors} role="status">{status}</p>
+      <p class="status" class:error={problem !== "" || form?.errors} role="status">{status}</p>
       <!-- A checkbox underneath, so it works without JavaScript. Either word toggles it -->
       <label class="switch">
         <span class="side" aria-hidden="true">Draft</span>
-        <input type="checkbox" role="switch" name="published" aria-label="Published" checked={values.published === "on"} />
+        <input type="checkbox" role="switch" name="published" aria-label="Published" bind:checked={fields.published} />
         <span class="track" aria-hidden="true"></span>
         <span class="side" aria-hidden="true">Published</span>
       </label>
@@ -270,8 +277,8 @@
   </header>
 
   <div class="details">
-    <Field label="Slug" name="slug" value={values.slug} error={form?.errors?.slug?.[0]} />
-    <Field label="Summary" name="summary" value={summary} oninput={handleSummaryInput} error={form?.errors?.summary?.[0]} />
+    <Field label="Slug" name="slug" value={fields.slug} oninput={handleSlugInput} error={form?.errors?.slug?.[0]} />
+    <Field label="Summary" name="summary" value={fields.summary} oninput={handleSummaryInput} error={form?.errors?.summary?.[0]} />
     <div class="details-actions">
       <!-- The saved slug, since the address only changes once a new slug is saved -->
       <a class="view" href={resolve("/(site)/articles/[slug]", { slug: data.article.slug })} target="_blank" rel="noopener">
@@ -315,7 +322,7 @@
         name="body"
         aria-label="Body"
         placeholder="Write in markdown"
-        bind:value={body}
+        bind:value={fields.body}
         aria-invalid={form?.errors?.body ? true : undefined}
         bind:this={bodyField}
         oninput={handleBodyInput}
@@ -333,8 +340,15 @@
         <p class="preview-failed" role="status">Preview unavailable. It tries again when you next type.</p>
       {/if}
       <div class="page">
-        <ArticleView title={title || "Untitled"} {summary} date={data.preview.date} dateTime={data.preview.dateTime} readingMinutes={preview.readingMinutes} html={preview.html} />
-        {#if body.trim() === ""}
+        <ArticleView
+          title={fields.title || "Untitled"}
+          summary={fields.summary}
+          date={data.preview.date}
+          dateTime={data.preview.dateTime}
+          readingMinutes={preview.readingMinutes}
+          html={preview.html}
+        />
+        {#if fields.body.trim() === ""}
           <p class="empty">The body shows here as you write.</p>
         {/if}
       </div>
