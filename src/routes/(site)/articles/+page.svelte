@@ -91,6 +91,11 @@
     p {
       max-width: 52ch;
     }
+
+    h3,
+    p {
+      overflow-wrap: anywhere;
+    }
   }
 
   li:first-child .article {

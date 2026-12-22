@@ -26,6 +26,7 @@
   }
 
   h3 {
+    overflow-wrap: anywhere;
     font-size: var(--type-medium);
     font-weight: 900;
     transition: color var(--duration-quick) var(--ease-out);

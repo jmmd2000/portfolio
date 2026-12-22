@@ -45,6 +45,7 @@
 <style>
   header {
     padding: var(--space-4) var(--page-padding);
+    overflow-wrap: anywhere;
     border-bottom: var(--rule-section);
   }
 

@@ -14,6 +14,8 @@
   const replayMilliseconds = 10_000;
   const chartPadding = { top: 12, right: 12, bottom: 44, left: 56 };
   const hoverBoxClearance = 130;
+  /** From the middle of a marker to its label. Half the 12px square, then room for the label's outline */
+  const markerLabelDistance = 12;
   const numberFormat = new Intl.NumberFormat("en-IE", { maximumFractionDigits: 6 });
 
   /** How far through the replay it is, from 0 to 1, or null when the whole chart is showing */
@@ -142,7 +144,7 @@
         <Spline data={line.points.map(([x, y]) => ({ x, y }))} x="x" y="y" class={`figure-series figure-series-${index}`} />
       {/each}
       {#each spec.points as marker, index (index)}
-        <AnnotationPoint x={marker.x} y={marker.y} label={marker.label} labelPlacement={marker.side} labelGap={10} props={{ label: { class: "figure-label" } }}>
+        <AnnotationPoint x={marker.x} y={marker.y} label={marker.label} labelPlacement={marker.side} r={markerLabelDistance} props={{ label: { class: "figure-label" } }}>
           {#snippet circle({ props })}
             <rect class="figure-marker-square" x={Number(props.cx) - 6} y={Number(props.cy) - 6} width="12" height="12" />
           {/snippet}
@@ -284,7 +286,8 @@
     font-size: var(--type-small);
     font-weight: 600;
     width: max-content;
-    max-width: 60%;
+    /* The box is on the wider side of the line, so half the chart always fits */
+    max-width: calc(50% - var(--space-1));
     overflow-wrap: anywhere;
     pointer-events: none;
 
@@ -318,11 +321,16 @@
     span::before {
       content: "";
       display: inline-block;
-      width: 1rem;
+      width: 22px;
       height: var(--figure-line);
       margin-right: 0.4rem;
       background: var(--series-colour);
       vertical-align: middle;
+    }
+
+    /* The same dashes as --figure-limit-dash */
+    .series-2::before {
+      background: repeating-linear-gradient(90deg, var(--series-colour) 0 8px, transparent 8px 14px);
     }
   }
 

@@ -45,6 +45,7 @@
 <style>
   .markdown {
     max-width: 40rem;
+    overflow-wrap: anywhere;
 
     > :global(* + *) {
       margin-top: var(--space-2);
@@ -122,11 +123,14 @@
         background: var(--red);
       }
 
+      /* The link is as wide as the text, so only the image takes clicks */
       .image-link {
         display: block;
         cursor: zoom-in;
+        pointer-events: none;
 
         img {
+          pointer-events: auto;
           transition:
             transform var(--duration-quick) var(--ease-out),
             box-shadow var(--duration-quick) var(--ease-out);
@@ -298,6 +302,31 @@
         }
       }
 
+      /* A task's box takes the place of the list's square */
+      ul li:has(> input, > p > input)::before {
+        content: none;
+      }
+
+      li input {
+        appearance: none;
+        width: 0.75em;
+        height: 0.75em;
+        margin: 0;
+        border: 2px solid var(--red);
+        font-size: inherit;
+
+        &:checked {
+          background: var(--red);
+        }
+      }
+
+      ul li > input,
+      ul li > p > input {
+        position: absolute;
+        top: 0.5em;
+        left: 0;
+      }
+
       ol {
         padding-left: 1.5em;
       }
@@ -328,6 +357,7 @@
       }
 
       img {
+        height: auto;
         outline: var(--rule-row);
         filter: var(--filter-picture);
       }
@@ -344,6 +374,7 @@
         max-width: 100%;
         overflow-x: auto;
         border-collapse: collapse;
+        overflow-wrap: normal;
       }
 
       th,
