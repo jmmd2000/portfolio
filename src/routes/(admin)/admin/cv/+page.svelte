@@ -59,7 +59,7 @@
     <a href="#education">Education</a>
   </nav>
 
-  <!-- In each list, only the form that was submitted shows its result: the saved message, or what was typed and what's wrong -->
+  <!-- In each list, a result sent back without JavaScript goes to the form that was submitted -->
   <section id="jobs">
     <h2>Jobs</h2>
     <p class="order">Newest first, by date.</p>
@@ -69,8 +69,10 @@
         {@const result = jobResult?.id === job.id ? jobResult : undefined}
         <li>
           <Fold name="{job.title} at {job.company}" open={result !== undefined}>
-            <ItemForm action="?/updateJob" legend="{job.title} at {job.company}" id={job.id} message={result?.message} hideLegend>
-              <JobFields values={result?.values ?? jobValues(job)} errors={result?.errors} />
+            <ItemForm action="?/updateJob" legend="{job.title} at {job.company}" id={job.id} {result} hideLegend>
+              {#snippet children(errors)}
+                <JobFields values={result?.values ?? jobValues(job)} {errors} />
+              {/snippet}
 
               {#snippet actions()}
                 <Button type="submit" variant="primary">Save</Button>
@@ -86,8 +88,10 @@
     </ol>
 
     <Fold name="Add a job" add open={addJobResult !== undefined}>
-      <ItemForm action="?/addJob" legend="Add a job" resetOnSuccess message={addJobResult?.message} hideLegend>
-        <JobFields values={addJobResult?.values ?? {}} errors={addJobResult?.errors} />
+      <ItemForm action="?/addJob" legend="Add a job" resetOnSuccess result={addJobResult} hideLegend>
+        {#snippet children(errors)}
+          <JobFields values={addJobResult?.values ?? {}} {errors} />
+        {/snippet}
 
         {#snippet actions()}
           <Button type="submit" variant="primary">Add</Button>
@@ -105,8 +109,10 @@
         {@const result = skillResult?.id === category.id ? skillResult : undefined}
         <li>
           <Fold name={category.category} open={result !== undefined}>
-            <ItemForm action="?/updateSkillCategory" legend={category.category} id={category.id} message={result?.message} hideLegend>
-              <SkillCategoryFields values={result?.values ?? skillValues(category)} errors={result?.errors} />
+            <ItemForm action="?/updateSkillCategory" legend={category.category} id={category.id} {result} hideLegend>
+              {#snippet children(errors)}
+                <SkillCategoryFields values={result?.values ?? skillValues(category)} {errors} />
+              {/snippet}
 
               {#snippet actions()}
                 <Button type="submit" variant="primary">Save</Button>
@@ -129,8 +135,10 @@
     </ol>
 
     <Fold name="Add a skill category" add open={addSkillResult !== undefined}>
-      <ItemForm action="?/addSkillCategory" legend="Add a skill category" resetOnSuccess message={addSkillResult?.message} hideLegend>
-        <SkillCategoryFields values={addSkillResult?.values ?? {}} errors={addSkillResult?.errors} />
+      <ItemForm action="?/addSkillCategory" legend="Add a skill category" resetOnSuccess result={addSkillResult} hideLegend>
+        {#snippet children(errors)}
+          <SkillCategoryFields values={addSkillResult?.values ?? {}} {errors} />
+        {/snippet}
 
         {#snippet actions()}
           <Button type="submit" variant="primary">Add</Button>
@@ -148,8 +156,10 @@
         {@const result = qualificationResult?.id === qualification.id ? qualificationResult : undefined}
         <li>
           <Fold name={qualification.degree} open={result !== undefined}>
-            <ItemForm action="?/updateQualification" legend={qualification.degree} id={qualification.id} message={result?.message} hideLegend>
-              <QualificationFields values={result?.values ?? qualificationValues(qualification)} errors={result?.errors} />
+            <ItemForm action="?/updateQualification" legend={qualification.degree} id={qualification.id} {result} hideLegend>
+              {#snippet children(errors)}
+                <QualificationFields values={result?.values ?? qualificationValues(qualification)} {errors} />
+              {/snippet}
 
               {#snippet actions()}
                 <Button type="submit" variant="primary">Save</Button>
@@ -165,8 +175,10 @@
     </ol>
 
     <Fold name="Add a qualification" add open={addQualificationResult !== undefined}>
-      <ItemForm action="?/addQualification" legend="Add a qualification" resetOnSuccess message={addQualificationResult?.message} hideLegend>
-        <QualificationFields values={addQualificationResult?.values ?? {}} errors={addQualificationResult?.errors} />
+      <ItemForm action="?/addQualification" legend="Add a qualification" resetOnSuccess result={addQualificationResult} hideLegend>
+        {#snippet children(errors)}
+          <QualificationFields values={addQualificationResult?.values ?? {}} {errors} />
+        {/snippet}
 
         {#snippet actions()}
           <Button type="submit" variant="primary">Add</Button>

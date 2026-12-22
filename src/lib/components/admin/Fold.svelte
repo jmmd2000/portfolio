@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
 
   interface Props {
     name: string;
+    /** Whether it starts open */
     open?: boolean;
     children: Snippet;
     /** Shown beside the name, so they work while the fold is closed */
@@ -12,10 +13,13 @@
   }
 
   let { name, open = false, children, buttons, add = false }: Props = $props();
+
+  // Its own state, so new data for the page never opens or closes it
+  let isOpen = $state(untrack(() => open));
 </script>
 
 <div class="fold" class:has-buttons={buttons} class:add>
-  <details {open}>
+  <details bind:open={isOpen}>
     <summary>{name}</summary>
     <div class="content">
       {@render children()}

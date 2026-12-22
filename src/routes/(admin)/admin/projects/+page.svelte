@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
+  import ItemButtons from "$lib/components/admin/ItemButtons.svelte";
   import ItemForm from "$lib/components/admin/ItemForm.svelte";
-  import MoveButtons from "$lib/components/admin/MoveButtons.svelte";
   import Button from "$lib/components/form/Button.svelte";
   import Field from "$lib/components/form/Field.svelte";
   import ImageField from "$lib/components/images/ImageField.svelte";
@@ -32,20 +31,21 @@
           <a class="name" href={resolve("/(admin)/admin/projects/[id]", { id: String(project.id) })}>{project.title}</a>
           <p class="status" class:draft={!project.published}>{projectStatus(project)}</p>
         </div>
-        <form method="POST" action="?/move" use:enhance>
-          <input type="hidden" name="id" value={project.id} />
-          <MoveButtons formaction="?/move" first={index === 0} last={index === data.projects.length - 1} />
-        </form>
+        <div class="buttons">
+          <ItemButtons id={project.id} name={project.title} moveAction="?/move" first={index === 0} last={index === data.projects.length - 1} />
+        </div>
       </li>
     {/each}
   </ol>
 
-  <ItemForm action="?/add" legend="Add a project" add>
-    <Field label="Name" name="title" value={form?.values?.title ?? ""} error={form?.errors?.title?.[0]} />
-    <Field label="One-liner" name="description" value={form?.values?.description ?? ""} error={form?.errors?.description?.[0]} />
-    <div class="wide">
-      <ImageField label="Screenshot URL" name="imageURL" placeholder="https://assets.jamesmddoyle.com/..." value={form?.values?.imageURL ?? ""} error={form?.errors?.imageURL?.[0]} />
-    </div>
+  <ItemForm action="?/add" legend="Add a project" add result={form}>
+    {#snippet children(errors)}
+      <Field label="Name" name="title" value={form?.values?.title ?? ""} error={errors.title?.[0]} />
+      <Field label="One-liner" name="description" value={form?.values?.description ?? ""} error={errors.description?.[0]} />
+      <div class="wide">
+        <ImageField label="Screenshot URL" name="imageURL" placeholder="https://assets.jamesmddoyle.com/..." value={form?.values?.imageURL ?? ""} error={errors.imageURL?.[0]} />
+      </div>
+    {/snippet}
 
     {#snippet actions()}
       <Button type="submit" variant="primary">Add</Button>
@@ -79,7 +79,7 @@
     @media (max-width: 40rem) {
       grid-template-columns: 5rem minmax(0, 1fr);
 
-      form {
+      .buttons {
         grid-column: 1 / -1;
       }
     }
@@ -123,8 +123,7 @@
     }
   }
 
-  form {
+  .buttons {
     display: flex;
-    gap: var(--space-1);
   }
 </style>

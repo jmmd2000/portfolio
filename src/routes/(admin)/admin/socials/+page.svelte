@@ -8,17 +8,21 @@
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
+
+  const addResult = $derived(form?.id === "new" ? form : undefined);
 </script>
 
 <AdminPage title="Socials" description="Edit the socials links.">
   <ol class="socials">
     {#each data.socials as social, index (social.id)}
-      <!-- Only the form that was submitted shows its result: the saved message, or what was typed and what's wrong -->
+      <!-- A result sent back without JavaScript goes to the form that was submitted -->
       {@const result = form?.id === social.id ? form : undefined}
       <li>
-        <ItemForm action="?/update" legend={social.name} id={social.id} message={result?.message} row hideLegend>
-          <Field label="Name" name="name" value={result?.values?.name ?? social.name} error={result?.errors?.name?.[0]} />
-          <Field label="Address" name="url" value={result?.values?.url ?? social.url} error={result?.errors?.url?.[0]} />
+        <ItemForm action="?/update" legend={social.name} id={social.id} {result} row hideLegend>
+          {#snippet children(errors)}
+            <Field label="Name" name="name" value={result?.values?.name ?? social.name} error={errors.name?.[0]} />
+            <Field label="Address" name="url" value={result?.values?.url ?? social.url} error={errors.url?.[0]} />
+          {/snippet}
 
           {#snippet actions()}
             <Button type="submit" variant="primary">Save</Button>
@@ -30,9 +34,11 @@
     {/each}
   </ol>
 
-  <ItemForm action="?/add" legend="Add a link" add resetOnSuccess message={form?.id === "new" ? form.message : undefined}>
-    <Field label="Name" name="name" value={form?.id === "new" ? form.values?.name : ""} error={form?.id === "new" ? form.errors?.name?.[0] : undefined} />
-    <Field label="Address" name="url" placeholder="https:// or mailto:" value={form?.id === "new" ? form.values?.url : ""} error={form?.id === "new" ? form.errors?.url?.[0] : undefined} />
+  <ItemForm action="?/add" legend="Add a link" add resetOnSuccess result={addResult}>
+    {#snippet children(errors)}
+      <Field label="Name" name="name" value={addResult?.values?.name ?? ""} error={errors.name?.[0]} />
+      <Field label="Address" name="url" placeholder="https:// or mailto:" value={addResult?.values?.url ?? ""} error={errors.url?.[0]} />
+    {/snippet}
 
     {#snippet actions()}
       <Button type="submit" variant="primary">Add</Button>

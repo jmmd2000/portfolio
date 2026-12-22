@@ -7,12 +7,17 @@
   }
 
   let { status, children }: Props = $props();
+
+  function scrollIntoView(element: HTMLElement): void {
+    element.scrollIntoView({ block: "nearest" });
+  }
 </script>
 
-<p class={status} role={status === "success" ? "status" : "alert"}>{@render children()}</p>
+<p class={status} role={status === "success" ? "status" : "alert"} {@attach scrollIntoView}>{@render children()}</p>
 
 <style>
   p {
+    scroll-margin-block: var(--space-2);
     font-weight: 700;
   }
 
