@@ -10,6 +10,10 @@ test("a draft's address returns a 404", async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
+test("an address with a character no slug can have returns a 404", async ({ request }) => {
+  expect((await request.get("/articles/%00")).status()).toBe(404);
+});
+
 test("only the signed-in admin gets an Edit link on an article, and it opens the editor", async ({ page }) => {
   await insertArticle();
   await page.goto("/articles/how-the-sand-falls");
