@@ -7,6 +7,7 @@
   import Footer from "$lib/components/navigation/Footer.svelte";
   import Nav from "$lib/components/navigation/Nav.svelte";
   import { navigationLinks } from "$lib/components/navigation/navigation";
+  import PlumFoot from "$lib/components/plum/PlumFoot.svelte";
   import type { Profile } from "$lib/server/content/profile";
   import type { Social } from "$lib/server/content/socials";
   import { siteName } from "$lib/site";
@@ -28,6 +29,8 @@
   const isHome = $derived(currentPath === "/");
   // The pages in the nav open with a red header, and the bar joins it. An article and an error page have a plain bar
   const hasRedHeader = $derived(navigationLinks.some(link => link.path === currentPath));
+  // Home has her pen instead, and an error page is none of the site's pages
+  const hasPlumFoot = $derived(currentPath !== null && !isHome);
   const umamiWebsiteID = parseUmamiWebsiteID(env);
 </script>
 
@@ -52,6 +55,9 @@
     {/if}
     {@render children()}
   </main>
+  {#if hasPlumFoot}
+    <PlumFoot />
+  {/if}
   <Footer {socials} {visitorCount} />
 </div>
 

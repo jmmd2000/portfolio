@@ -127,7 +127,7 @@ function nextPlum(plum: ChasingPlum, ball: Ball, ballHeld: boolean, playground: 
       return { plum: { ...plum, facing }, caught: false };
     }
     case "walkingBack": {
-      const walked = moveTowards(plum, plum.homeX ?? plum.x, walkSpeed, playground);
+      const walked = moveTowards(plum, clampToPlayground(plum.homeX ?? plum.x, playground), walkSpeed, playground);
       return { plum: walked.arrived ? inPhase(walked.plum, "jumpingIn") : walked.plum, caught: false };
     }
     case "jumpingIn":
@@ -139,11 +139,12 @@ function nextPlum(plum: ChasingPlum, ball: Ball, ballHeld: boolean, playground: 
 
 /**
  * Moves the chase on by one physics step. The ball moves unless it's held. She chases it, pounces on it once it's
- * low, slow and within her reach, which stops it, then sits by it until it's thrown again.
+ * low, slow and within her reach, which stops it, then sits by it until it's thrown again. When the window gets
+ * narrower she stays inside it.
  */
 export function stepChase(chase: Chase, playground: Playground): Chase {
   const ball = chase.ballHeld ? chase.ball : stepBall(chase.ball, playground);
-  const aged = { ...chase.plum, phaseSeconds: chase.plum.phaseSeconds + stepSeconds };
+  const aged = { ...chase.plum, x: clampToPlayground(chase.plum.x, playground), phaseSeconds: chase.plum.phaseSeconds + stepSeconds };
   const { plum, caught } = nextPlum(aged, ball, chase.ballHeld, playground);
 
   return { plum, ball: caught ? { ...ball, velocityX: 0, velocityY: 0 } : ball, ballHeld: chase.ballHeld };

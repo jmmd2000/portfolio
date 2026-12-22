@@ -42,7 +42,7 @@
 
 <style>
   .articles {
-    padding: var(--space-3) var(--page-padding) var(--space-5);
+    padding: var(--space-3) var(--page-padding) var(--space-4);
   }
 
   .year {
@@ -57,6 +57,7 @@
     }
 
     &:last-child {
+      padding-bottom: 0;
       border-bottom: 0;
     }
   }
