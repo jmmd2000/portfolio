@@ -22,11 +22,11 @@ function codeIn(html: string): string {
 
 describe("renderMarkdown", () => {
   describe("unsafe HTML", () => {
-    it("removes script tags and the code inside them", async () => {
+    it("shows a script as text", async () => {
       const html = await renderMarkdown("Hello\n\n<script>alert('hi')</script>");
 
       expect(html).not.toContain("<script");
-      expect(html).not.toContain("alert");
+      expect(visibleText(html)).toContain("<script>alert('hi')</script>");
     });
 
     it("removes event handler attributes", async () => {
@@ -43,12 +43,32 @@ describe("renderMarkdown", () => {
       expect(html).toBe("<p><a>Click</a></p>\n");
     });
 
-    it("drops tags outside the allowlist but keeps their text", async () => {
-      const html = await renderMarkdown('<h1>Big</h1>\n\n<iframe src="https://example.com"></iframe>\n\n<font color="red">Plain</font>');
+    it.each(["textarea", "style", "script", "title", "iframe", "option", "h1", "Widget"])("shows an unclosed <%s> as text and keeps the rest of the article", async tag => {
+      for (const start of [`Use <${tag}> here`, `<${tag}>`, `  <${tag} class="big">`, `Some text\n<${tag}>`, `- <${tag}>`, `<p>Raw <${tag}></p>`]) {
+        const html = await renderMarkdown(`${start}\n\n## Next\n\nIf a <b then **c** & d.`);
 
-      expect(html).not.toMatch(/<(h1|iframe|font)/);
-      expect(html).toContain("Big");
-      expect(html).toContain("Plain");
+        expect(html).not.toContain(`<${tag}`);
+        expect(visibleText(html)).toContain(`<${tag}`);
+        expect(html).toContain('<h2 id="next">');
+        expect(html).toContain("<strong>c</strong>");
+        expect(visibleText(html)).toContain("If a <b then c & d.");
+      }
+    });
+
+    it("shows a tag inside allowed HTML as text, even when it's never finished", async () => {
+      const html = await renderMarkdown("<p>One <textarea rows=2</p>\n\nTwo");
+
+      expect(html).not.toContain("<textarea");
+      expect(visibleText(html)).toContain("One <textarea rows=2");
+      expect(html).toContain("<p>Two</p>");
+    });
+
+    it("shows a hand-written input as text", async () => {
+      expect(await renderMarkdown('An <input type="checkbox">')).toBe('<p>An &lt;input type="checkbox"&gt;</p>\n');
+    });
+
+    it("still reads an address in angle brackets as a link", async () => {
+      expect(await renderMarkdown("<https://jamesmddoyle.com/cv>")).toContain('<a href="https://jamesmddoyle.com/cv">');
     });
   });
 
@@ -83,6 +103,38 @@ describe("renderMarkdown", () => {
 
     it.each(["http://example.com/cat.png", "/cat.png", "data:image/png;base64,AAAA", "javascript:alert(1)"])("drops an image from %s", async src => {
       expect(await renderMarkdown(`![A cat](${src})`)).not.toContain("<img");
+    });
+  });
+
+  describe("image sizes", () => {
+    const sizes = async () => new Map([["https://assets.example.com/sand.gif", { width: 768, height: 432 }]]);
+
+    it("gives an image with a known size its width and height, so the page holds its space", async () => {
+      const html = await renderMarkdown("![Sand](https://assets.example.com/sand.gif)", { lookUpImageSizes: sizes });
+
+      expect(html).toContain('width="768" height="432"');
+    });
+
+    it("gives an image without a known size none, even one written by hand", async () => {
+      const html = await renderMarkdown('![A cat](https://example.com/cat.png)\n\n<img src="https://example.com/dog.png" width="9000" height="1">', { lookUpImageSizes: sizes });
+
+      expect(html).not.toMatch(/width|height/);
+    });
+  });
+
+  describe("lists", () => {
+    it("keeps a numbered list's numbers after a code block", async () => {
+      const html = await renderMarkdown("1. one\n2. two\n\n```\ncode\n```\n\n3. three\n4. four");
+
+      expect(html).toContain('<ol start="3">');
+    });
+
+    it("shows which tasks are done, in a list with or without blank lines", async () => {
+      for (const gap of ["\n", "\n\n"]) {
+        const html = await renderMarkdown(`- [x] done${gap}- [ ] todo`);
+
+        expect(html.match(/<input[^>]*>/g)).toEqual(['<input type="checkbox" aria-label="Done" disabled checked />', '<input type="checkbox" aria-label="Done" disabled />']);
+      }
     });
   });
 

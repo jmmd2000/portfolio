@@ -1,5 +1,6 @@
 import { Marked, type Token, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
+import type { ImageSize } from "$lib/images/resize";
 import type { AlbumLookup } from "$lib/server/spotify/albums";
 import { slugify } from "$lib/slugify";
 import { albumIDsIn, replaceAlbumTags } from "./albumCards";
@@ -11,9 +12,42 @@ const siteHost = "jamesmddoyle.com";
 const topHeadingLevel = 2;
 const bottomHeadingLevel = 4;
 
+/** The HTML tags an article can use. Any other tag is shown as text */
+const allowedTags = [
+  "p",
+  "br",
+  "h2",
+  "h3",
+  "h4",
+  "ul",
+  "ol",
+  "li",
+  "blockquote",
+  "strong",
+  "em",
+  "del",
+  "a",
+  "code",
+  "pre",
+  "img",
+  "hr",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
+  "div",
+  "figure",
+  "figcaption",
+  "span",
+];
+
 interface RenderOptions {
   /** Finds the albums in the article. Without it, each album shows a card with only its link */
   lookUpAlbums?: (ids: string[]) => Promise<Map<string, AlbumLookup>>;
+  /** Finds the sizes of the article's images, so the page holds their space. An image without one gets no size */
+  lookUpImageSizes?: (urls: string[]) => Promise<Map<string, ImageSize>>;
   /** Adds a note where an album tag can't be shown, for the editor */
   showProblems?: boolean;
 }
@@ -39,6 +73,21 @@ function plainText(tokens: Token[]): string {
       return "text" in token && typeof token.text === "string" ? token.text : "";
     })
     .join("");
+}
+
+function isAllowedTag(name: string): boolean {
+  return allowedTags.includes(name.toLowerCase());
+}
+
+/** The tag that some markdown starts with, when it's one an article can't use */
+function forbiddenTagAtStart(markdown: string): string | null {
+  const match = /^<\/?([a-z][a-z0-9-]*)(?=[\s/>])[^>]*>/i.exec(markdown);
+  return match && !isAllowedTag(match[1]) ? match[0] : null;
+}
+
+/** Turns the tags that an article can't use into text. The sanitiser would drop them, and everything after an unclosed one */
+function showForbiddenTags(html: string): string {
+  return html.replaceAll(/<\/?([a-z][^\s/>]*)[^>]*>?/gi, (tag, name: string) => (isAllowedTag(name) ? tag : escapeHTML(tag)));
 }
 
 /** Whether any of the tokens, or the tokens inside them, is a link */
@@ -68,20 +117,31 @@ function isHTTPSImage(src: string | undefined): boolean {
 }
 
 /**
- * Turns an article's markdown into HTML. marked does not sanitise, so sanitize-html runs
- * last over everything with a strict allowlist. Headings get ids from their text and link to themselves, links
- * keep only safe addresses, images only load over https, and code blocks are highlighted. An image alone on its line
- * links to its own file, so it can be enlarged, and its title becomes a caption. Album tags become album cards, and
- * chart blocks become chart placeholders, which go through the same sanitising as the rest.
+ * Turns an article's markdown into HTML. marked does not sanitise, so sanitize-html runs last over everything with a
+ * strict allowlist. Headings get ids from their text and link to themselves, links keep only safe addresses, images
+ * only load over https, and code blocks are highlighted. An image alone on its line links to its own file, so it can
+ * be enlarged, and its title becomes a caption. A tag outside the allowlist shows as text. Album tags become album
+ * cards, and chart blocks become chart placeholders, which go through the same sanitising as the rest.
  */
 export async function renderMarkdown(markdown: string, options: RenderOptions = {}): Promise<string> {
-  const { lookUpAlbums, showProblems = false } = options;
+  const { lookUpAlbums, lookUpImageSizes, showProblems = false } = options;
   const renderCodeBlock = await createCodeBlockRenderer();
   let albumLookups = new Map<string, AlbumLookup>();
+  let imageSizes = new Map<string, ImageSize>();
   // The ids this render made, so a hand-written id in raw HTML can be told apart and dropped
   const headingIDs = new Set<string>();
 
   const marked = new Marked({
+    // marked reads some tags, such as an unclosed <textarea>, as HTML that runs to the end of the article
+    tokenizer: {
+      html(source): Tokens.HTML | undefined | false {
+        return forbiddenTagAtStart(source.trimStart()) === null ? false : undefined;
+      },
+      tag(source): Tokens.Tag | false {
+        const tag = forbiddenTagAtStart(source);
+        return tag === null ? false : { type: "html", raw: tag, text: tag, inLink: this.lexer.state.inLink, inRawBlock: false, block: false };
+      },
+    },
     renderer: {
       heading({ tokens, depth }: Tokens.Heading): string {
         const level = Math.min(Math.max(depth, topHeadingLevel), bottomHeadingLevel);
@@ -110,18 +170,24 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
         return image.title ? `<figure>${link}<figcaption>${escapeHTML(image.title)}</figcaption></figure>\n` : `<p>${link}</p>\n`;
       },
       html({ text }: Tokens.HTML | Tokens.Tag): string {
-        return replaceAlbumTags(text, albumLookups, showProblems);
+        return showForbiddenTags(replaceAlbumTags(text, albumLookups, showProblems));
+      },
+      checkbox({ checked }: Tokens.Checkbox): string {
+        return `<input type="checkbox" aria-label="Done" disabled${checked ? " checked" : ""}> `;
       },
     },
   });
 
-  // The albums have to be looked up before the render, which can't wait for anything
+  // The albums and image sizes have to be looked up before the render, which can't wait for anything
   const tokens = marked.lexer(markdown);
   const albumIDs: string[] = [];
+  const imageURLs: string[] = [];
   void marked.walkTokens(tokens, token => {
     if (token.type === "html") albumIDs.push(...albumIDsIn(token.text));
+    if (token.type === "image") imageURLs.push(token.href);
   });
   if (lookUpAlbums) albumLookups = await lookUpAlbums(albumIDs);
+  if (lookUpImageSizes) imageSizes = await lookUpImageSizes(imageURLs);
 
   const html = marked.parser(tokens);
 
@@ -134,41 +200,16 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
   }
 
   return sanitizeHtml(html, {
-    allowedTags: [
-      "p",
-      "br",
-      "h2",
-      "h3",
-      "h4",
-      "ul",
-      "ol",
-      "li",
-      "blockquote",
-      "strong",
-      "em",
-      "del",
-      "a",
-      "code",
-      "pre",
-      "img",
-      "hr",
-      "table",
-      "thead",
-      "tbody",
-      "tr",
-      "th",
-      "td",
-      "div",
-      "figure",
-      "figcaption",
-      "span",
-    ],
+    // Only the renderer writes an input, for a task list. One written by hand is shown as text
+    allowedTags: [...allowedTags, "input"],
     allowedAttributes: {
       a: ["href", "rel"],
       h2: ["id"],
       h3: ["id"],
       h4: ["id"],
-      img: ["src", "alt", { name: "loading", values: ["lazy"] }, { name: "referrerpolicy", values: ["no-referrer"] }],
+      img: ["src", "alt", "width", "height", { name: "loading", values: ["lazy"] }, { name: "referrerpolicy", values: ["no-referrer"] }],
+      input: [{ name: "type", values: ["checkbox"] }, { name: "aria-label", values: ["Done"] }, "checked", "disabled"],
+      ol: ["start"],
       th: [{ name: "align", values: ["left", "center", "right"] }],
       td: [{ name: "align", values: ["left", "center", "right"] }],
       div: ["data-demo", "data-chart"],
@@ -187,7 +228,18 @@ export async function renderMarkdown(markdown: string, options: RenderOptions = 
       h3: keepGeneratedID,
       h4: keepGeneratedID,
       // An image can come from any site, so it waits until it's near the screen and doesn't tell that site which page it's on
-      img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: "lazy", referrerpolicy: "no-referrer" } }),
+      img: (tagName, attribs) => {
+        const imageAttribs: sanitizeHtml.Attributes = { ...attribs, loading: "lazy", referrerpolicy: "no-referrer" };
+        delete imageAttribs.width;
+        delete imageAttribs.height;
+        const size = imageSizes.get(attribs.src);
+        if (size) {
+          imageAttribs.width = String(size.width);
+          imageAttribs.height = String(size.height);
+        }
+
+        return { tagName, attribs: imageAttribs };
+      },
       a: (tagName, attribs) => {
         const linkAttribs = { ...attribs };
         delete linkAttribs.rel;

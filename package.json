@@ -78,6 +78,7 @@
     "better-auth": "1.7.15",
     "dotenv": "18.0.4",
     "drizzle-orm": "0.45.3",
+    "image-size": "2.4.0",
     "isbot": "5.2.2",
     "layerchart": "2.9.2",
     "marked": "18.0.14",
