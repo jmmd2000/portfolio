@@ -29,7 +29,8 @@
     <p class="role">{profile.role}</p>
     <ul class="contact">
       <li>{profile.location}</li>
-      {#each socials as social (social.id)}
+      {#each socials as social, index (social.id)}
+        {index > 0 ? " " : ""}
         <li><a href={social.url} rel="external" onclick={() => trackContactLink(social)}>{linkText(social.url)}</a></li>
       {/each}
       <li class="site">{linkText(siteURL)}</li>
@@ -112,7 +113,8 @@
 
   @media print {
     .masthead {
-      padding: 0 0 var(--space-2);
+      /* The name's letters are taller than its line, and anything past the top of the page area is cut off */
+      padding: 0.25rem 0 var(--space-2);
       border-bottom-width: 2px;
     }
 
@@ -120,12 +122,19 @@
       margin-bottom: var(--space-1);
     }
 
-    .contact a {
-      text-decoration: none;
-    }
+    /* Laid out as text, so balanced lines never leave one detail alone on the last line. Shows the site address too */
+    .contact {
+      display: block;
+      text-wrap: balance;
 
-    .site {
-      display: list-item;
+      li {
+        display: inline-block;
+        margin-right: var(--space-3);
+      }
+
+      a {
+        text-decoration: none;
+      }
     }
   }
 </style>

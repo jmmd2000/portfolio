@@ -34,6 +34,8 @@
         width: 0.45em;
         height: 0.45em;
         background: var(--red);
+        /* Browsers leave out background colours when they print, and this marker is one */
+        print-color-adjust: exact;
       }
     }
   }

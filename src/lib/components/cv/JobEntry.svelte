@@ -82,6 +82,11 @@
   }
 
   @media print {
+    /* Inside the tile, because anything past the edge of the page area is cut off */
+    .logo {
+      outline-offset: -1px;
+    }
+
     .tags {
       margin-top: var(--space-1);
     }

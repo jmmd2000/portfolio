@@ -59,12 +59,10 @@
 
   @media print {
     .cv-section {
+      --rule-row: 1px solid var(--ink);
+
       padding: var(--space-2) 0;
       border-bottom-width: 2px;
-    }
-
-    .entries > :global(* + *) {
-      border-top-width: 1px;
     }
   }
 </style>
