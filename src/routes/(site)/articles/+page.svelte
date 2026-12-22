@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import { resolve } from "$app/paths";
   import PageHead from "$lib/components/head/PageHead.svelte";
   import PageHeader from "$lib/components/layout/PageHeader.svelte";
@@ -9,7 +10,7 @@
 
 <PageHead title="Articles" description="Articles by James Doyle" />
 
-<PageHeader title="Articles" lead="Some things I've written" />
+<PageHeader title="Articles" />
 
 <div class="articles">
   {#each data.articleYears as articleYear (articleYear.year)}
@@ -19,7 +20,7 @@
         {#each articleYear.articles as article (article.slug)}
           <li>
             <a class="article" href={resolve("/(site)/articles/[slug]", { slug: article.slug })}>
-              <h3>{article.title}</h3>
+              <h3 class="item-name">{article.title}</h3>
               <p>{article.summary}</p>
               <span class="meta">
                 <time datetime={article.dateTime}>{article.date}</time>
@@ -28,7 +29,7 @@
                   <span class="demo">Live demo</span>
                 {/if}
               </span>
-              <span class="arrow" aria-hidden="true">→</span>
+              <span class="arrow"><ArrowRight size="1.75rem" strokeWidth={2.5} aria-hidden="true" /></span>
             </a>
           </li>
         {/each}
@@ -42,7 +43,6 @@
 <style>
   .articles {
     padding: var(--space-3) var(--page-padding) var(--space-5);
-    border-bottom: var(--rule-section);
   }
 
   .year {
@@ -65,8 +65,10 @@
     position: sticky;
     top: var(--space-2);
     align-self: start;
-    font-size: var(--type-large);
+    color: var(--red);
+    font-size: var(--type-section);
     font-weight: 900;
+    line-height: 0.9;
   }
 
   ol {
@@ -76,6 +78,9 @@
   }
 
   .article {
+    --title-size: clamp(1.375rem, 2.2vw, 2rem);
+    --title-line: 1.15;
+
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
@@ -90,10 +95,6 @@
 
     p {
       max-width: 52ch;
-    }
-
-    h3,
-    p {
       overflow-wrap: anywhere;
     }
   }
@@ -108,8 +109,8 @@
   }
 
   h3 {
-    font-size: var(--type-medium);
-    font-weight: 900;
+    font-size: var(--title-size);
+    line-height: var(--title-line);
     transition: color var(--duration-quick) var(--ease-out);
   }
 
@@ -126,13 +127,15 @@
     color: var(--ink);
   }
 
+  /* As tall as the title's first line, so the arrow is level with it when the title wraps */
   .arrow {
+    display: grid;
     grid-column: 2;
     grid-row: 1;
-    font-family: var(--font-display);
-    font-size: var(--type-medium);
-    font-weight: 900;
-    line-height: 1;
+    place-items: center;
+    height: calc(var(--title-size) * var(--title-line));
+    /* The icon has empty space around it, so this puts the arrow's tip on the page edge */
+    margin-right: -0.25rem;
     transition:
       transform 250ms var(--ease-out),
       color var(--duration-quick) var(--ease-out);
@@ -153,7 +156,7 @@
       }
 
       .arrow {
-        transform: translateX(0.25em);
+        transform: translateX(0.25rem);
       }
     }
   }

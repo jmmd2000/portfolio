@@ -1,7 +1,7 @@
 import { error, redirect } from "@sveltejs/kit";
 import { isArticleSlug } from "$lib/schemas/article";
 import { articleDateTime, formatArticleDate, readingMinutes } from "$lib/server/content/articleDetails";
-import { getArticleBySlug, getSlugRedirect } from "$lib/server/content/articles";
+import { getArticleBySlug, getNextArticle, getSlugRedirect } from "$lib/server/content/articles";
 import { renderArticle } from "$lib/server/content/renderArticle";
 import type { PageServerLoad } from "./$types";
 
@@ -42,5 +42,6 @@ export const load: PageServerLoad = async ({ params, setHeaders, locals }) => {
       editID: signedIn ? article.id : null,
     },
     html: await renderArticle(article.body),
+    nextArticle: await getNextArticle(article.slug),
   };
 };

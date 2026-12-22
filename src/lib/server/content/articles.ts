@@ -5,6 +5,9 @@ import type { ArticleInput, NewArticleInput } from "$lib/schemas/article";
 
 const homeArticleCount = 5;
 
+/** The newer ID goes first when two articles share a publish date, so their order is the same on every page */
+const newestFirst = [desc(articles.publishedAt), desc(articles.id)];
+
 export type Article = typeof articles.$inferSelect;
 
 export interface PublishedArticle {
@@ -42,7 +45,7 @@ async function findPublishedArticles(limit?: number): Promise<PublishedArticle[]
     })
     .from(articles)
     .where(eq(articles.published, true))
-    .orderBy(desc(articles.publishedAt))
+    .orderBy(...newestFirst)
     .$dynamic();
   const rows = limit === undefined ? await query : await query.limit(limit);
 
@@ -74,9 +77,31 @@ export async function getArticleBySlug(slug: string): Promise<ShownArticle | nul
   return article ?? null;
 }
 
+export interface ArticleLink {
+  slug: string;
+  title: string;
+}
+
+/** The published article that comes after this one, newest first. Null for the oldest one, and for one that isn't published */
+export async function getNextArticle(slug: string): Promise<ArticleLink | null> {
+  const published = await db
+    .select({ slug: articles.slug, title: articles.title })
+    .from(articles)
+    .where(eq(articles.published, true))
+    .orderBy(...newestFirst);
+  const position = published.findIndex(article => article.slug === slug);
+  if (position === -1) return null;
+
+  return published[position + 1] ?? null;
+}
+
 /** The slugs of published articles, newest first, for the sitemap */
 export async function getPublishedArticleSlugs(): Promise<string[]> {
-  const rows = await db.select({ slug: articles.slug }).from(articles).where(eq(articles.published, true)).orderBy(desc(articles.publishedAt));
+  const rows = await db
+    .select({ slug: articles.slug })
+    .from(articles)
+    .where(eq(articles.published, true))
+    .orderBy(...newestFirst);
   return rows.map(row => row.slug);
 }
 

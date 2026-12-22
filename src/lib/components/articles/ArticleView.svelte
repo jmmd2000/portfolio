@@ -22,7 +22,7 @@
 
 <article>
   <header>
-    <h1>{title}</h1>
+    <h1 class="item-name">{title}</h1>
     {#if summary}
       <p class="summary">{summary}</p>
     {/if}
@@ -50,9 +50,10 @@
   }
 
   h1 {
-    font-size: var(--type-section);
-    font-weight: 900;
-    line-height: 0.85;
+    max-width: 20em;
+    font-size: clamp(2.25rem, 5vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
   }
 
   .summary {

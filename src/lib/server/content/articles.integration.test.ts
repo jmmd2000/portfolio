@@ -4,7 +4,18 @@ import { articles } from "$lib/server/db/schema";
 import { seedDatabase } from "$lib/server/db/seed";
 import { testEnvironment } from "$lib/server/db/testEnvironment";
 import { wipeDatabase } from "$lib/server/db/wipe";
-import { countPublishedArticles, createArticle, deleteArticle, getArticleBySlug, getPublishedArticles, getPublishedArticleSlugs, getSlugRedirect, isSlugTaken, updateArticle } from "./articles";
+import {
+  countPublishedArticles,
+  createArticle,
+  deleteArticle,
+  getArticleBySlug,
+  getNextArticle,
+  getPublishedArticles,
+  getPublishedArticleSlugs,
+  getSlugRedirect,
+  isSlugTaken,
+  updateArticle,
+} from "./articles";
 
 beforeEach(async () => {
   await wipeDatabase(testEnvironment.DATABASE_URL_TEST);
@@ -47,6 +58,35 @@ it("lists published articles newest first", async () => {
 
   expect(slugs).toEqual(["newer", "older"]);
   expect(await countPublishedArticles()).toBe(2);
+});
+
+describe("the next article", () => {
+  it("visits every published article once from newest to oldest, even when two share a publish date", async () => {
+    const sameDate = new Date("2026-03-01T09:00:00Z");
+    await insertArticle({ slug: "oldest", publishedAt: new Date("2025-01-10T09:00:00Z") });
+    await insertArticle({ slug: "same-date-first", publishedAt: sameDate });
+    await insertArticle({ slug: "same-date-second", publishedAt: sameDate });
+    await insertArticle({ slug: "newest", publishedAt: new Date("2026-06-01T09:00:00Z") });
+    await insertArticle({ slug: "unpublished", published: false, publishedAt: new Date("2026-04-01T09:00:00Z") });
+
+    const visited: string[] = [];
+    let slug: string | undefined = "newest";
+    while (slug !== undefined && !visited.includes(slug)) {
+      visited.push(slug);
+      slug = (await getNextArticle(slug))?.slug;
+    }
+
+    expect(slug).toBeUndefined();
+    expect(visited).toEqual((await getPublishedArticles()).map(article => article.slug));
+    expect(visited).toHaveLength(4);
+  });
+
+  it("is null for an article that isn't published", async () => {
+    await insertArticle({ slug: "published" });
+    await insertArticle({ slug: "draft", published: false, publishedAt: null });
+
+    expect(await getNextArticle("draft")).toBeNull();
+  });
 });
 
 describe("the articles table", () => {
