@@ -11,21 +11,24 @@ export async function getSocials(): Promise<Social[]> {
   return db.select().from(socials).orderBy(asc(socials.sort));
 }
 
-/** Adds a social link after the others and returns it */
-export async function createSocial(input: SocialInput): Promise<Social> {
-  const [created] = await db
-    .insert(socials)
-    .values({ ...input, sort: await nextSort(socials) })
-    .returning();
-  if (!created) throw new Error("The social wasn't created");
+/** Saves changed links and adds new ones after the others, all or nothing. Returns false when a changed link no longer exists */
+export async function saveSocials(changed: Map<number, SocialInput>, added: SocialInput[]): Promise<boolean> {
+  const firstSort = await nextSort(socials);
 
-  return created;
-}
+  return db.transaction(async transaction => {
+    // Locked, so a link can't be deleted between this check and its update
+    const existing = await transaction.select({ id: socials.id }).from(socials).for("update");
+    const existingIDs = existing.map(row => row.id);
+    if ([...changed.keys()].some(id => !existingIDs.includes(id))) return false;
 
-/** Saves one social link, returns null when no link has that id */
-export async function updateSocial(id: number, input: SocialInput): Promise<Social | null> {
-  const [updated] = await db.update(socials).set(input).where(eq(socials.id, id)).returning();
-  return updated ?? null;
+    for (const [id, input] of changed) {
+      await transaction.update(socials).set(input).where(eq(socials.id, id));
+    }
+    if (added.length > 0) {
+      await transaction.insert(socials).values(added.map((input, index) => ({ ...input, sort: firstSort + index })));
+    }
+    return true;
+  });
 }
 
 /** Deletes one social link, returns false when no link has that id */

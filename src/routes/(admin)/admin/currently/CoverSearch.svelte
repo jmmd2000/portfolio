@@ -142,7 +142,7 @@
   }
 </script>
 
-<span bind:this={opener}><Button small onclick={open}>Find cover</Button></span>
+<span bind:this={opener}><Button onclick={open}>Find cover</Button></span>
 
 <dialog class="cover-search" aria-labelledby={headingID} bind:this={dialog} onkeydown={keepInside} oninput={keepInside} onchange={keepInside}>
   <div class="head">

@@ -8,8 +8,8 @@ export const currentlyRowSchema = z.object({
   label: requiredText("label", 30),
   title: requiredText("title", 80),
   subtitle: optionalText("subtitle", 80),
-  url: optionalHTTPSURL("link"),
-  imageURL: optionalHTTPSURL("cover"),
+  url: optionalHTTPSURL,
+  imageURL: optionalHTTPSURL,
   shown: checkbox,
 });
 

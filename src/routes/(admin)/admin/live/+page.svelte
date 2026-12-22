@@ -2,16 +2,20 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import SaveBar from "$lib/components/admin/SaveBar.svelte";
+  import QuestionSpace from "$lib/components/admin/QuestionSpace.svelte";
   import Checkbox from "$lib/components/form/Checkbox.svelte";
-  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
-  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
+  import { EditForm } from "$lib/components/form/editForm.svelte";
   import { moodLine, statWord } from "$lib/plum/plumMood";
   import type { PageProps } from "./$types";
 
-  let { data, form }: PageProps = $props();
+  let { data, form: result }: PageProps = $props();
 
-  const submission = new FormSubmission(untrack(() => form));
+  const form = new EditForm({
+    draftKey: "live",
+    saved: () => ({ visitorCountShown: data.settings.visitorCountShown ? "on" : "", spotifyShown: data.settings.spotifyShown ? "on" : "" }),
+    firstResult: untrack(() => result),
+  });
 
   const plumRows = $derived(
     data.plum
@@ -25,23 +29,20 @@
 </script>
 
 <AdminPage title="Live parts" description="Settings for the parts of the site that change on their own.">
-  <form method="POST" use:enhance={submission.submit}>
+  <form method="POST" use:enhance={form.submit} oninput={form.handleInput}>
     <fieldset>
       <legend class="label">Visitor count</legend>
-      <Checkbox label="Show the visitor count in the footer" name="visitorCountShown" checked={data.settings.visitorCountShown} />
+      <Checkbox label="Show the visitor count in the footer" name="visitorCountShown" bind:value={form.values.visitorCountShown} />
       <p class="hint">Visitors are still counted while it's hidden.</p>
     </fieldset>
 
     <fieldset>
       <legend class="label">Spotify</legend>
-      <Checkbox label="Show what's playing on Spotify" name="spotifyShown" checked={data.settings.spotifyShown} />
-      <p class="hint">While a track plays, the Currently row labelled Listening shows it, then goes back to what's saved. While this is off, Spotify is never asked.</p>
+      <Checkbox label="Show what's playing on Spotify" name="spotifyShown" bind:value={form.values.spotifyShown} />
+      <p class="hint">Takes the place of the Currently row labelled Listening while a track plays.</p>
     </fieldset>
 
-    <div class="actions">
-      <Button type="submit" variant="primary">Save</Button>
-      <SubmissionMessage status={submission.status} />
-    </div>
+    <QuestionSpace><SaveBar {form} /></QuestionSpace>
   </form>
 
   <section class="plum" aria-labelledby="plum-heading">
@@ -87,14 +88,6 @@
   .hint {
     margin: 0;
     color: var(--muted);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    margin-top: var(--space-1);
   }
 
   .plum {

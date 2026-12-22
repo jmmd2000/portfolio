@@ -10,7 +10,7 @@ const typedJob = {
   startDate: "2023-07",
   endDate: "",
   bullets: "Led testing",
-  tags: "Go",
+  tags: "Go, Helm",
 };
 
 function firstError(job: Record<string, string>, field: string): string | undefined {
@@ -33,9 +33,17 @@ describe("jobSchema", () => {
     expect(jobSchema.parse(typedJob).endDate).toBeNull();
   });
 
-  it("refuses a month that doesn't exist or isn't written like 2023-07", () => {
+  it("takes a month in words, in full or shortened", () => {
+    const job = jobSchema.parse({ ...typedJob, startDate: " July 2023 ", endDate: "mar 2024" });
+
+    expect(job.startDate).toBe("2023-07-01");
+    expect(job.endDate).toBe("2024-03-01");
+  });
+
+  it("refuses a month that doesn't exist, or has no year", () => {
     expect(firstError({ ...typedJob, startDate: "2023-13" }, "startDate")).toBeDefined();
-    expect(firstError({ ...typedJob, startDate: "July 2023" }, "startDate")).toBeDefined();
+    expect(firstError({ ...typedJob, startDate: "Jly 2023" }, "startDate")).toBeDefined();
+    expect(firstError({ ...typedJob, startDate: "July" }, "startDate")).toBeDefined();
   });
 
   it("refuses a job that finished before it started", () => {

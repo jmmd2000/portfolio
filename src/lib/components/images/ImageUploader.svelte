@@ -141,7 +141,7 @@
         <div class="settings-fields">
           <Field label="Maximum width (px)" type="number" min="16" max="10000" value={settings.maxWidth} oninput={event => changeSettings({ maxWidth: numberFrom(event, settings.maxWidth) })} />
           <Field label="Quality (1 to 100)" type="number" min="1" max="100" value={settings.quality} oninput={event => changeSettings({ quality: numberFrom(event, settings.quality) })} />
-          <Checkbox label="Convert to WebP" checked={settings.convertToWebP} onchange={event => changeSettings({ convertToWebP: event.currentTarget.checked })} />
+          <Checkbox label="Convert to WebP" value={settings.convertToWebP ? "on" : ""} onchange={event => changeSettings({ convertToWebP: event.currentTarget.checked })} />
         </div>
         <p class="hint">Applies to JPEG and PNG images. SVGs, GIFs and WebP files are uploaded as they are. Up to 10 MB each.</p>
       </details>

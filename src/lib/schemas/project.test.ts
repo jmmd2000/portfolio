@@ -8,7 +8,7 @@ const typedProject = {
   liveURL: "",
   liveLabel: "",
   sourceURL: "",
-  stack: "Svelte\nNode.js",
+  stack: "Svelte, Node.js",
   year: "",
   highlights: "",
 };

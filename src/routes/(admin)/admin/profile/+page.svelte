@@ -2,31 +2,29 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import SaveBar from "$lib/components/admin/SaveBar.svelte";
+  import QuestionSpace from "$lib/components/admin/QuestionSpace.svelte";
+  import { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
-  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
-  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
   import type { PageProps } from "./$types";
 
-  let { data, form }: PageProps = $props();
+  let { data, form: result }: PageProps = $props();
 
-  const submission = new FormSubmission(untrack(() => form));
-
-  // After a failed save without JavaScript, the form shows what was typed. Otherwise it shows what's saved
-  const values = $derived(form?.values ?? data.profile);
+  const form = new EditForm({
+    draftKey: "profile",
+    saved: () => ({ name: data.profile.name, role: data.profile.role, intro: data.profile.intro, location: data.profile.location }),
+    firstResult: untrack(() => result),
+  });
 </script>
 
 <AdminPage title="Profile" description="Edit the profile.">
-  <form method="POST" use:enhance={submission.submit}>
-    <Field label="Name" name="name" value={values.name} error={submission.errors.name?.[0]} />
-    <Field label="Role" name="role" value={values.role} error={submission.errors.role?.[0]} />
-    <Field label="Intro" name="intro" hint="One line at the top of the home page" value={values.intro} error={submission.errors.intro?.[0]} />
-    <Field label="Location" name="location" value={values.location} error={submission.errors.location?.[0]} />
+  <form method="POST" use:enhance={form.submit} oninput={form.handleInput}>
+    <Field label="Name" name="name" bind:value={form.values.name} error={form.errors.name?.[0]} />
+    <Field label="Role" name="role" bind:value={form.values.role} error={form.errors.role?.[0]} />
+    <Field label="Intro" name="intro" hint="One line at the top of the home page" bind:value={form.values.intro} error={form.errors.intro?.[0]} />
+    <Field label="Location" name="location" bind:value={form.values.location} error={form.errors.location?.[0]} />
 
-    <div class="actions">
-      <Button type="submit" variant="primary">Save</Button>
-      <SubmissionMessage status={submission.status} />
-    </div>
+    <QuestionSpace><SaveBar {form} /></QuestionSpace>
   </form>
 </AdminPage>
 
@@ -36,13 +34,5 @@
     gap: var(--space-2);
     width: 100%;
     max-width: 40rem;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    margin-top: var(--space-1);
   }
 </style>

@@ -1,27 +1,27 @@
 <script lang="ts">
+  import type { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
-  import ImageField from "$lib/components/images/ImageField.svelte";
+  import PictureField from "$lib/components/images/PictureField.svelte";
 
   interface Props {
-    values: Record<string, string>;
-    errors?: Record<string, string[] | undefined>;
+    form: EditForm;
   }
 
-  let { values, errors }: Props = $props();
+  let { form }: Props = $props();
 </script>
 
-<Field label="Title" name="title" value={values.title ?? ""} error={errors?.title?.[0]} />
-<Field label="Company" name="company" value={values.company ?? ""} error={errors?.company?.[0]} />
-<Field label="Company website" name="companyURL" hint="Optional" value={values.companyURL ?? ""} error={errors?.companyURL?.[0]} />
-<Field label="Location" name="location" hint="Optional" value={values.location ?? ""} error={errors?.location?.[0]} />
 <div class="wide">
-  <ImageField label="Logo URL" name="logoURL" placeholder="https://assets.jamesmddoyle.com/..." value={values.logoURL ?? ""} error={errors?.logoURL?.[0]} />
+  <PictureField noun="logo" name="logoURL" bind:value={form.values.logoURL} error={form.errors.logoURL?.[0]} />
 </div>
-<Field label="Started" name="startDate" placeholder="2023-07" value={values.startDate ?? ""} error={errors?.startDate?.[0]} />
-<Field label="Finished" name="endDate" placeholder="2024-03" hint="Leave empty if you still work here" value={values.endDate ?? ""} error={errors?.endDate?.[0]} />
+<Field label="Title" name="title" bind:value={form.values.title} error={form.errors.title?.[0]} />
+<Field label="Company" name="company" bind:value={form.values.company} error={form.errors.company?.[0]} />
+<Field label="Website" name="companyURL" optional bind:value={form.values.companyURL} error={form.errors.companyURL?.[0]} />
+<Field label="Location" name="location" optional bind:value={form.values.location} error={form.errors.location?.[0]} />
+<Field label="Started" name="startDate" placeholder="July 2023" bind:value={form.values.startDate} error={form.errors.startDate?.[0]} />
+<Field label="Finished" name="endDate" optional bind:value={form.values.endDate} error={form.errors.endDate?.[0]} />
 <div class="wide">
-  <Field label="Bullets" name="bullets" multiline hint="One per line" value={values.bullets ?? ""} error={errors?.bullets?.[0]} />
+  <Field label="Bullets" labelNote=", one per line" name="bullets" multiline rows={8} bind:value={form.values.bullets} error={form.errors.bullets?.[0]} />
 </div>
 <div class="wide">
-  <Field label="Tags" name="tags" multiline hint="One per line" value={values.tags ?? ""} error={errors?.tags?.[0]} />
+  <Field label="Tags" name="tags" placeholder="Kubernetes, PostgreSQL" bind:value={form.values.tags} error={form.errors.tags?.[0]} />
 </div>

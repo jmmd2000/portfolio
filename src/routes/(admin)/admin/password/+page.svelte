@@ -2,30 +2,38 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import AdminPage from "$lib/components/admin/AdminPage.svelte";
-  import Button from "$lib/components/form/Button.svelte";
+  import SaveBar from "$lib/components/admin/SaveBar.svelte";
+  import QuestionSpace from "$lib/components/admin/QuestionSpace.svelte";
+  import { EditForm } from "$lib/components/form/editForm.svelte";
   import Field from "$lib/components/form/Field.svelte";
-  import { FormSubmission } from "$lib/components/form/formSubmission.svelte";
-  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
   import type { PageProps } from "./$types";
 
-  let { form }: PageProps = $props();
+  let { form: result }: PageProps = $props();
 
-  const submission = new FormSubmission(
-    untrack(() => form),
-    { resetOnSuccess: true }
-  );
+  // Passwords have no draft key, so they're never kept in the browser
+  const form = new EditForm({
+    saved: () => ({ currentPassword: "", newPassword: "", confirmation: "" }),
+    firstResult: untrack(() => result),
+  });
 </script>
 
 <AdminPage title="Change password" description="Change the admin password.">
-  <form method="POST" use:enhance={submission.submit}>
-    <Field label="Current password" type="password" name="currentPassword" autocomplete="current-password" required error={submission.errors.currentPassword?.[0]} />
-    <Field label="New password" type="password" name="newPassword" autocomplete="new-password" minlength={8} maxlength={128} required error={submission.errors.newPassword?.[0]} />
-    <Field label="New password again" type="password" name="confirmation" autocomplete="new-password" required error={submission.errors.confirmation?.[0]} />
+  <form method="POST" use:enhance={form.submit} oninput={form.handleInput}>
+    <Field label="Current password" type="password" name="currentPassword" bind:value={form.values.currentPassword} autocomplete="current-password" required error={form.errors.currentPassword?.[0]} />
+    <Field
+      label="New password"
+      type="password"
+      name="newPassword"
+      bind:value={form.values.newPassword}
+      autocomplete="new-password"
+      minlength={8}
+      maxlength={128}
+      required
+      error={form.errors.newPassword?.[0]}
+    />
+    <Field label="New password again" type="password" name="confirmation" bind:value={form.values.confirmation} autocomplete="new-password" required error={form.errors.confirmation?.[0]} />
 
-    <div class="actions">
-      <Button type="submit" variant="primary">Change password</Button>
-      <SubmissionMessage status={submission.status} />
-    </div>
+    <QuestionSpace><SaveBar {form} label="Change password" /></QuestionSpace>
   </form>
 </AdminPage>
 
@@ -35,13 +43,5 @@
     gap: var(--space-2);
     width: 100%;
     max-width: 26rem;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    margin-top: var(--space-1);
   }
 </style>

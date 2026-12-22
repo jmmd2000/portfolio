@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { checkbox } from "./checkbox";
+import { commaList } from "./commaList";
 import { httpsURL, optionalHTTPSURL } from "./httpsURL";
 import { lineList } from "./lineList";
 import { optionalText } from "./optionalText";
@@ -13,7 +14,7 @@ const optionalYear = z
 
 const title = requiredText("name", 60);
 const description = requiredText("one-liner", 160);
-const imageURL = httpsURL("screenshot");
+const imageURL = httpsURL("picture");
 
 /** The fields a new project needs. The rest are filled in on the projects own page */
 export const newProjectSchema = z.object({ title, description, imageURL });
@@ -23,10 +24,10 @@ export const projectSchema = z
     title,
     description,
     imageURL,
-    liveURL: optionalHTTPSURL("live link"),
+    liveURL: optionalHTTPSURL,
     liveLabel: optionalText("live link text", 30),
-    sourceURL: optionalHTTPSURL("source link"),
-    stack: lineList("stack item", 30),
+    sourceURL: optionalHTTPSURL,
+    stack: commaList("stack item", 30),
     year: optionalYear,
     highlights: lineList("highlight", 400),
     featured: checkbox,

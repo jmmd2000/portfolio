@@ -1,126 +1,61 @@
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
   import { enhance } from "$app/forms";
+  import { EditForm } from "$lib/components/form/editForm.svelte";
   import FieldGrid from "$lib/components/form/FieldGrid.svelte";
-  import { FormSubmission, type FieldErrors, type FormResult } from "$lib/components/form/formSubmission.svelte";
-  import SubmissionMessage from "$lib/components/form/SubmissionMessage.svelte";
+  import type { FormValues } from "$lib/components/form/formDrafts.svelte";
+  import type { FormResult } from "$lib/components/form/formResult";
+  import Confirm from "./Confirm.svelte";
+  import QuestionSpace from "./QuestionSpace.svelte";
+  import SaveBar from "./SaveBar.svelte";
 
   interface Props {
-    action: string;
-    legend: string;
-    /** The item's id, sent as a hidden field. Leave it out on a form that adds a new item */
+    /** The item's name, or what the form adds, like "New job" */
+    title: string;
+    /** The name the delete question uses, when it isn't the title */
+    itemName?: string;
+    /** What unsaved text is kept under */
+    draftKey: string;
+    /** The item's id. Without one the form adds a new item */
     id?: number;
-    /** Clears the fields after a successful submit, for a form that adds a new item */
-    resetOnSuccess?: boolean;
+    addAction: string;
+    updateAction?: string;
+    deleteAction?: string;
+    /** The saved text, or the empty fields of a form that adds. Undefined once the item was deleted somewhere else */
+    saved: FormValues | undefined;
     /** This form's result when it was sent without JavaScript. Only the first render uses it */
-    result?: FormResult | null;
-    row?: boolean;
-    /** Keeps the legend for screen readers only, for a form whose name already shows above it */
-    hideLegend?: boolean;
-    /** Marks the form that adds a new item, with a dashed box */
-    add?: boolean;
-    children: Snippet<[errors: FieldErrors]>;
-    actions: Snippet;
+    result?: (FormResult & { values?: FormValues }) | null;
+    /** Called after the item is deleted. It loads the page's data again */
+    ondeleted?: () => void | Promise<void>;
+    children: Snippet<[form: EditForm]>;
   }
 
-  let { action, legend, id, resetOnSuccess = false, result, row = false, hideLegend = false, add = false, children, actions }: Props = $props();
+  let { title, itemName, draftKey, id, addAction, updateAction, deleteAction, saved, result, ondeleted, children }: Props = $props();
 
-  const submission = untrack(() => new FormSubmission(result, { resetOnSuccess }));
+  const form = untrack(() => new EditForm({ draftKey, saved: () => saved, firstResult: result, onList: true, ondeleted: () => ondeleted?.() }));
 </script>
 
-<form method="POST" {action} class:row class:hidden-legend={hideLegend} class:add use:enhance={submission.submit}>
-  <fieldset>
-    <legend>{legend}</legend>
-    {#if id !== undefined}
-      <input type="hidden" name="id" value={id} />
-    {/if}
-    <div class="fields">
-      <FieldGrid>
-        {@render children(submission.errors)}
-      </FieldGrid>
-    </div>
-    <div class="actions">
-      {@render actions()}
-      {#if !row}<SubmissionMessage status={submission.status} />{/if}
-    </div>
-    {#if row && submission.status}
-      <div class="message"><SubmissionMessage status={submission.status} /></div>
-    {/if}
-  </fieldset>
+<form method="POST" action={id === undefined ? addAction : updateAction} aria-label={title} use:enhance={form.submit} oninput={form.handleInput}>
+  <h2 class="item-name" tabindex="-1">{title}</h2>
+  {#if id !== undefined}<input type="hidden" name="id" value={id} />{/if}
+  <FieldGrid>{@render children(form)}</FieldGrid>
+  <QuestionSpace>
+    <SaveBar {form} label={id === undefined ? "Add" : "Save"}>
+      {#if id !== undefined && deleteAction}<Confirm verb="Delete" name={itemName ?? title} formaction={deleteAction} />{/if}
+    </SaveBar>
+  </QuestionSpace>
 </form>
 
 <style>
   form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
     width: 100%;
     max-width: 48rem;
   }
 
-  .add {
-    padding: var(--space-3);
-    border: 2px dashed var(--ink);
-  }
-
-  fieldset {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-
-  legend {
-    margin-bottom: var(--space-2);
-    padding: 0;
-    font-family: var(--font-display);
-    font-size: var(--type-label);
-    font-weight: 800;
-    text-transform: uppercase;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-  }
-
-  .message {
-    justify-self: start;
-  }
-
-  .hidden-legend legend {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .row {
-    @media (min-width: 48rem) {
-      max-width: none;
-
-      fieldset {
-        grid-template-columns: 1fr auto;
-        align-items: start;
-      }
-
-      /* The height of a field's label and gap, so the buttons line up with the inputs even when a field shows an error */
-      .actions {
-        margin-top: 1.6rem;
-      }
-
-      .message {
-        grid-column: 2;
-      }
-
-      .fields > :global(.field-grid) {
-        grid-template-columns: none;
-        grid-auto-columns: 1fr;
-        grid-auto-flow: column;
-      }
-    }
+  h2 {
+    font-size: 1.375rem;
   }
 </style>
