@@ -13,10 +13,11 @@
   import type { CurrentlyRow } from "$lib/server/content/currently";
   import type { PageProps } from "./$types";
   import CurrentlyFields from "./CurrentlyFields.svelte";
+  import { rowSource } from "./rowSource";
 
   let { data, form }: PageProps = $props();
 
-  const newRow: FormValues = { label: "", title: "", subtitle: "", url: "", imageURL: "", shown: "on" };
+  const newRow: FormValues = { label: "", title: "", subtitle: "", url: "", imageURL: "", source: "", shown: "on" };
 
   /** A saved row as the text its form shows */
   function rowValues(row: CurrentlyRow): FormValues {
@@ -26,6 +27,7 @@
       subtitle: row.subtitle ?? "",
       url: row.url ?? "",
       imageURL: row.imageURL ?? "",
+      source: rowSource(row) ?? "",
       shown: row.shown ? "on" : "",
     };
   }

@@ -18,13 +18,13 @@ async function shownTitles(): Promise<string[]> {
 
 describe("getShownCurrentlyRows", () => {
   it("returns only the first four shown rows", async () => {
-    await createCurrentlyRow({ label: "Building", title: "This site", subtitle: null, url: null, imageURL: null, shown: true });
+    await createCurrentlyRow({ label: "Building", title: "This site", subtitle: null, url: null, imageURL: null, source: null, shown: true });
 
     expect(await shownTitles()).toEqual(["Bon Iver, Bon Iver", "Fallout 4", "Breaking Bad", "To Kill a Mockingbird"]);
   });
 
   it("fills a hidden row's place from the rows after it", async () => {
-    await createCurrentlyRow({ label: "Building", title: "This site", subtitle: null, url: null, imageURL: null, shown: true });
+    await createCurrentlyRow({ label: "Building", title: "This site", subtitle: null, url: null, imageURL: null, source: null, shown: true });
     await db.update(currently).set({ shown: false }).where(eq(currently.title, "Bon Iver, Bon Iver"));
 
     expect(await shownTitles()).toEqual(["Fallout 4", "Breaking Bad", "To Kill a Mockingbird", "This site"]);
