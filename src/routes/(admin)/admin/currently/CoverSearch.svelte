@@ -43,6 +43,8 @@
   let copyFailed = $state(false);
   // Each search counts up, so an answer to an older search is ignored
   let searchNumber = 0;
+  // Each opening counts up, so a copy that finishes after the dialog closed or opened again is ignored
+  let opening = 0;
 
   const searchedSource = $derived(sources.find(item => item.value === searched.source) ?? sources[0]);
 
@@ -65,7 +67,9 @@
     source = sourcesByLabel[formValue("label").toLowerCase()] ?? "album";
     results = [];
     status = "idle";
+    copying = null;
     copyFailed = false;
+    opening++;
     dialog?.showModal();
     if (query !== "") void search();
   }
@@ -96,6 +100,7 @@
     const result = results[index];
     if (!result || copying !== null) return;
 
+    const thisOpening = opening;
     copying = index;
     copyFailed = false;
     const response = await fetch("/api/admin/covers", {
@@ -104,6 +109,7 @@
       body: JSON.stringify({ coverURL: result.coverURL, title: result.title }),
     }).catch(() => null);
     const copied = copiedCoverSchema.safeParse(response?.ok ? await response.json().catch(() => null) : null);
+    if (thisOpening !== opening || !dialog?.open) return;
     copying = null;
 
     if (!copied.success) {
@@ -111,7 +117,7 @@
       return;
     }
     // Closes first, so the dialog gives focus back to its button before the form moves it somewhere else
-    dialog?.close();
+    dialog.close();
     onpick(copied.data.url);
     fillFormValue("title", result.title);
     if (result.maker) fillFormValue("subtitle", result.maker);

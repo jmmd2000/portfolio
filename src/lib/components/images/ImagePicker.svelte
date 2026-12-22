@@ -22,8 +22,12 @@
   let dialog = $state<HTMLDialogElement>();
   let images = $state<LibraryImage[]>([]);
   let status = $state<"loading" | "ready" | "failed">("loading");
-  // Each opening counts up, so a list that arrives after the dialog closed or opened again is ignored
-  let opening = 0;
+  // Each opening counts up, so a list or an upload that arrives after the dialog closed or opened again is ignored
+  let opening = $state(0);
+
+  function isCurrent(thisOpening: number): boolean {
+    return thisOpening === opening && dialog?.open === true;
+  }
 
   async function openPicker(): Promise<void> {
     dialog?.showModal();
@@ -32,7 +36,7 @@
 
     const response = await fetch("/api/admin/images").catch(() => null);
     const body: unknown = response?.ok ? await response.json().catch(() => null) : null;
-    if (thisOpening !== opening || !dialog?.open) return;
+    if (!isCurrent(thisOpening)) return;
 
     const result = libraryImagesSchema.safeParse(body);
     if (!result.success) {
@@ -49,12 +53,19 @@
     onpick(image.url);
   }
 
-  function handleFinished(uploaded: UploadedImage[]): void {
+  function handleFinished(uploaded: UploadedImage[], thisOpening: number): void {
+    if (!isCurrent(thisOpening)) return;
+
     if (uploaded.length === 1) {
       pick(uploaded[0]);
       return;
     }
     images = [...uploaded, ...images];
+  }
+
+  /** What to do with an upload that starts now. It remembers which opening it started in */
+  function finishFor(thisOpening: number): (uploaded: UploadedImage[]) => void {
+    return uploaded => handleFinished(uploaded, thisOpening);
   }
 
   // Keeps Escape, typing and changes inside the dialog away from the form around it and the page's own Escape handlers
@@ -71,7 +82,7 @@
     <button class="close" type="button" aria-label="Close" onclick={() => dialog?.close()}><X size="1.5rem" aria-hidden="true" /></button>
   </div>
 
-  <ImageUploader onfinished={handleFinished} showSettings={false} />
+  <ImageUploader onfinished={finishFor(opening)} showSettings={false} />
 
   <div class="library">
     {#if status === "loading"}
