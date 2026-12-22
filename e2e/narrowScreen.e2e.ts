@@ -64,19 +64,20 @@ test("an article with long names and addresses doesn't scroll sideways at 320px,
   }
 });
 
-test("a long name, project and Currently row don't scroll the home page sideways at 320px", async ({ page }) => {
+test("a long name, project and Currently row don't scroll Home, Projects or the CV sideways at 320px", async ({ page }) => {
   const longName = "aNameWithNoPlaceToBreakThatRunsPastTheEdgeOfAPhone";
   const client = postgres(e2eEnvironment.DATABASE_URL_TEST_E2E, { max: 1, onnotice: () => {} });
   try {
     await client`update profile set name = ${longName}, intro = ${longName}`;
-    await client`update projects set title = ${longName}, description = ${longName}`;
+    await client`update projects set title = ${longName}, description = ${longName}, live_label = ${longName}, highlights = ${[longName]}, show_on_cv = true`;
     await client`update currently set label = ${longName}, title = ${longName}, subtitle = ${longName}, image_url = null`;
   } finally {
     await client.end();
   }
 
-  await page.goto("/");
-  await expect(page.getByRole("region", { name: "Currently" }).getByRole("listitem")).toHaveCount(4);
-
-  expect(await sidewaysOverflow(page)).toBe(0);
+  for (const path of ["/", "/projects", "/cv"]) {
+    await page.goto(path);
+    await expect(page.getByText(longName).last()).toBeAttached();
+    expect(await sidewaysOverflow(page), path).toBe(0);
+  }
 });

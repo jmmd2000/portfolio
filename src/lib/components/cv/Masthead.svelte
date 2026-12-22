@@ -20,7 +20,7 @@
   }
 </script>
 
-<header class="masthead">
+<header class="masthead red-block">
   <!-- The spaces between the parts keep the name readable when copied or read from a PDF. The layout ignores them -->
   <h1 class="fitted-line" {@attach fitText(10)}>
     {#each words as word, index (index)}{index > 0 ? " " : ""}<span class="part" style:--letters={word.length}>{word}</span>{/each}
@@ -40,7 +40,7 @@
 
 <style>
   .masthead {
-    padding: var(--space-3) var(--page-padding) var(--space-4);
+    padding: var(--space-4) var(--page-padding);
     border-bottom: var(--rule-section);
   }
 

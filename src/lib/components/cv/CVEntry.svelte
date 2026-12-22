@@ -41,6 +41,7 @@
     gap: var(--space-1) var(--space-4);
     padding-block: var(--space-3);
     break-inside: avoid;
+    overflow-wrap: anywhere;
   }
 
   .when {
@@ -62,7 +63,6 @@
     a {
       justify-self: start;
       color: var(--ink);
-      overflow-wrap: anywhere;
     }
   }
 

@@ -62,10 +62,6 @@
     }
   }
 
-  .section-title {
-    color: var(--ink);
-  }
-
   .projects,
   .articles {
     margin: 0;

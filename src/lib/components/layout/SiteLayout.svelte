@@ -6,6 +6,7 @@
   import HomeHeader from "$lib/components/home/HomeHeader.svelte";
   import Footer from "$lib/components/navigation/Footer.svelte";
   import Nav from "$lib/components/navigation/Nav.svelte";
+  import { navigationLinks } from "$lib/components/navigation/navigation";
   import type { Profile } from "$lib/server/content/profile";
   import type { Social } from "$lib/server/content/socials";
   import { siteName } from "$lib/site";
@@ -25,6 +26,8 @@
   let { currentPath, socials, hasArticles, profile, visitorCount = null, children }: Props = $props();
 
   const isHome = $derived(currentPath === "/");
+  // The pages in the nav open with a red header, and the bar joins it. An article and an error page have a plain bar
+  const hasRedHeader = $derived(navigationLinks.some(link => link.path === currentPath));
   const umamiWebsiteID = parseUmamiWebsiteID(env);
 </script>
 
@@ -37,7 +40,7 @@
 <div class="site">
   <a class="skip-link label" href="#main">Skip to content</a>
   <!-- The home page leaves the name out of the bar, since its header shows the name just below -->
-  <header class="bar" class:home-bar={isHome} class:red-block={isHome}>
+  <header class="bar" class:home-bar={isHome} class:red-block={hasRedHeader}>
     {#if !isHome}
       <a class="home label" href={resolve("/")}>{siteName}</a>
     {/if}
