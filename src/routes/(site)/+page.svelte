@@ -5,7 +5,7 @@
   import ArticleRow from "$lib/components/home/ArticleRow.svelte";
   import CurrentlyRows from "$lib/components/home/CurrentlyRows.svelte";
   import PlumBand from "$lib/components/plum/PlumBand.svelte";
-  import ProjectRow from "$lib/components/projects/ProjectRow.svelte";
+  import FeaturedProject from "$lib/components/projects/FeaturedProject.svelte";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -20,9 +20,10 @@
 {#if data.featuredProjects.length > 0}
   <section class="home-section" aria-labelledby="projects-heading">
     <h2 class="section-title" id="projects-heading">Projects</h2>
-    <ol class="rows">
-      {#each data.featuredProjects as project (project.id)}
-        <li><ProjectRow {project} /></li>
+    <ol class="projects">
+      {#each data.featuredProjects as project, index (project.id)}
+        {@const large = index === 0 || data.featuredProjects.length === 2}
+        <li class:large><FeaturedProject {project} {large} imageLoading={index === 0 ? "eager" : "lazy"} /></li>
       {/each}
     </ol>
     <a class="more label" href={resolve("/projects")}>{allProjectsText}</a>
@@ -52,7 +53,7 @@
 
 <style>
   .home-section {
-    padding: var(--space-3) var(--page-padding) var(--space-5);
+    padding: var(--space-4) var(--page-padding);
     border-bottom: var(--rule-section);
 
     &:last-of-type {
@@ -60,19 +61,41 @@
     }
   }
 
+  .section-title {
+    color: var(--ink);
+  }
+
+  .projects,
   .rows {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
 
-    > li + li {
-      border-top: var(--rule-row);
+  /* A large project takes the full width, and the others go two to a row. With two projects both are large, so no row is half empty */
+  .projects {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+
+    > .large {
+      grid-column: 1 / -1;
     }
+  }
+
+  .rows > li + li {
+    border-top: var(--rule-row);
   }
 
   .more {
     display: inline-block;
     margin-top: var(--space-3);
     padding-block: var(--space-1);
+  }
+
+  @media (max-width: 47.5rem) {
+    .projects {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

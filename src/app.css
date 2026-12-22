@@ -84,6 +84,7 @@
   --type-section: clamp(2.5rem, 5.5vw, 5.5rem);
   --type-large: clamp(2rem, 3.6vw, 3.5rem);
   --type-medium: clamp(1.5rem, 2.4vw, 2.125rem);
+  --type-name: clamp(1.375rem, 2vw, 1.75rem);
   --type-label: 1.25rem;
   --type-body: 1.0625rem;
   --type-small: 0.9375rem;
@@ -223,6 +224,17 @@ a {
   font-size: var(--type-section);
   font-weight: 900;
   line-height: 0.85;
+}
+
+/* The name of a project, an article or a thing: normal case, in the body font */
+.item-name {
+  font-family: var(--font-body);
+  font-size: var(--type-name);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  overflow-wrap: anywhere;
 }
 
 /*
