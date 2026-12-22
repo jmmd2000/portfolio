@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import type { Browser, Page } from "@playwright/test";
 import { e2eEnvironment } from "./environment";
-import { expect, test } from "./fixtures";
+import { expect, keepOffOtherSites, test } from "./fixtures";
 
 interface PlumSetup {
   food: number;
@@ -22,15 +22,11 @@ async function setPlum({ food, happiness, energy, asleep = false }: PlumSetup): 
   }
 }
 
-/** A second visitor in their own browser, kept off other sites like the main page */
+/** A second visitor in their own browser */
 async function secondVisitor(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ baseURL: "http://localhost:4173", extraHTTPHeaders: { "x-forwarded-for": "127.0.0.2" } });
-  const page = await context.newPage();
-  await page.route(
-    url => url.hostname !== "localhost",
-    route => route.abort()
-  );
-  return page;
+  const context = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "127.0.0.2" } });
+  await keepOffOtherSites(context);
+  return context.newPage();
 }
 
 function band(page: Page) {

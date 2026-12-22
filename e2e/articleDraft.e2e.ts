@@ -1,20 +1,15 @@
-import type { Page } from "@playwright/test";
 import { createAdmin, logIn } from "./adminSession";
-import { insertArticle, keptDraft } from "./articles";
+import { insertArticle, keptDraft, openEditor } from "./articles";
 import { expect, test } from "./fixtures";
 
-async function openArticleEditor(page: Page): Promise<void> {
+test.beforeEach(async ({ page }) => {
   await insertArticle({ published: false, publishedAt: null });
   await createAdmin();
   await logIn(page);
-  await page.goto("/admin/articles");
-  await page.getByRole("link", { name: "How the sand falls" }).click();
-  await page.getByLabel("Body").waitFor();
-}
+  await openEditor(page);
+});
 
 test("unsaved writing survives a reload and can be restored", async ({ page }) => {
-  await openArticleEditor(page);
-
   await page.getByLabel("Title").fill("How sand really falls");
   await page.getByLabel("Body").fill("## Kept safe");
   await expect.poll(() => keptDraft(page)).toContain("Kept safe");
@@ -27,8 +22,6 @@ test("unsaved writing survives a reload and can be restored", async ({ page }) =
 });
 
 test("saving clears the kept draft", async ({ page }) => {
-  await openArticleEditor(page);
-
   await page.getByLabel("Body").fill("## Saved now");
   await expect.poll(() => keptDraft(page)).toContain("Saved now");
   await page.getByRole("button", { name: "Save" }).click();
@@ -37,8 +30,6 @@ test("saving clears the kept draft", async ({ page }) => {
 });
 
 test("discarding a kept draft removes it", async ({ page }) => {
-  await openArticleEditor(page);
-
   await page.getByLabel("Body").fill("## Thrown away");
   await expect.poll(() => keptDraft(page)).toContain("Thrown away");
   await page.reload();
@@ -49,8 +40,6 @@ test("discarding a kept draft removes it", async ({ page }) => {
 });
 
 test("writing while the restore offer shows is kept too", async ({ page }) => {
-  await openArticleEditor(page);
-
   await page.getByLabel("Body").fill("## First try");
   await expect.poll(() => keptDraft(page)).toContain("First try");
   await page.reload();

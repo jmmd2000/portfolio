@@ -1,19 +1,15 @@
 import type { Browser, Page } from "@playwright/test";
 import postgres from "postgres";
 import { e2eEnvironment } from "./environment";
-import { expect, test } from "./fixtures";
+import { expect, keepOffOtherSites, test } from "./fixtures";
 
 const desktopChrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
-/** A visitor with an ordinary browser's user agent, from their own address, kept off other sites */
+/** A visitor with an ordinary browser's user agent, from their own address */
 async function visitor(browser: Browser, address: string, javaScriptEnabled: boolean) {
-  const context = await browser.newContext({ baseURL: "http://localhost:4173", userAgent: desktopChrome, javaScriptEnabled, extraHTTPHeaders: { "x-forwarded-for": address } });
-  const page = await context.newPage();
-  await page.route(
-    url => url.hostname !== "localhost",
-    route => route.abort()
-  );
-  return page;
+  const context = await browser.newContext({ userAgent: desktopChrome, javaScriptEnabled, extraHTTPHeaders: { "x-forwarded-for": address } });
+  await keepOffOtherSites(context);
+  return context.newPage();
 }
 
 test("only a browser that runs the page counts, and only once a day", async ({ browser }) => {

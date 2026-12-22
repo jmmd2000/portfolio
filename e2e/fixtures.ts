@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { test as base, type BrowserContext, type Page } from "@playwright/test";
 import { seedDatabase } from "$lib/server/db/seed";
 import { assertTestDatabase, wipeDatabase } from "$lib/server/db/wipe";
 import { e2eEnvironment } from "./environment";
@@ -16,9 +16,26 @@ function clientAddressFor(testID: string): string {
 }
 
 /**
+ * Keeps a page, or every page of a context, off other sites: images get a blank image and everything else is refused,
+ * so a slow or broken site can't stall a test. The `page` fixture has this already. A test that opens a page or a
+ * context of its own calls it first.
+ */
+export async function keepOffOtherSites(target: Page | BrowserContext): Promise<void> {
+  await target.route(
+    url => url.hostname !== "localhost",
+    async route => {
+      if (route.request().resourceType() === "image") {
+        await route.fulfill({ contentType: "image/png", body: blankImage });
+        return;
+      }
+      await route.abort();
+    }
+  );
+}
+
+/**
  * Playwright's `test`, with the e2e database wiped and seeded before every test. Each test sends its own client
- * address. Pages never reach other sites: images get a blank image and everything else is refused, so a slow or
- * broken site can't stall a test.
+ * address, and its page never reaches other sites.
  */
 export const test = base.extend<{ cleanDatabase: void }>({
   // Production reads the client IP from this header (see ADDRESS_HEADER in playwright.config.ts)
@@ -35,16 +52,7 @@ export const test = base.extend<{ cleanDatabase: void }>({
     { auto: true },
   ],
   page: async ({ page }, use) => {
-    await page.route(
-      url => url.hostname !== "localhost",
-      async route => {
-        if (route.request().resourceType() === "image") {
-          await route.fulfill({ contentType: "image/png", body: blankImage });
-          return;
-        }
-        await route.abort();
-      }
-    );
+    await keepOffOtherSites(page);
     await use(page);
   },
 });
