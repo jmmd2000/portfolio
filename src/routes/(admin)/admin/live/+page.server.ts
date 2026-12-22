@@ -30,10 +30,10 @@ export const actions: Actions = {
 
     const result = liveSettingsSchema.safeParse(formText(await request.formData()));
     if (!result.success) {
-      return fail(400, { message: "Those settings couldn't be saved." });
+      return fail(400, { problem: "Those settings couldn't be saved." });
     }
 
     await updateLiveSettings(result.data);
-    return { saved: true };
+    return { message: "Live parts saved." };
   },
 };
