@@ -507,7 +507,6 @@
 
   .section-title {
     margin-bottom: var(--space-2);
-    color: var(--ink);
   }
 
   .mood {
