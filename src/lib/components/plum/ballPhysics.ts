@@ -102,15 +102,17 @@ export function isResting(ball: Ball, playground: Playground): boolean {
 }
 
 /**
- * The speed the ball leaves the pointer at: how far the pointer moved over its last 100 milliseconds, capped so a
- * flick can't send the ball through the edges. Samples must be oldest first.
+ * The speed the ball leaves the pointer at: how far the pointer moved over the 100 milliseconds before `releaseTime`,
+ * capped so a flick can't send the ball through the edges. A ball held still that long has no speed. Samples must be
+ * oldest first.
  */
-export function throwVelocity(samples: PointerSample[]): Velocity {
-  const last = samples.at(-1);
-  if (!last) return { velocityX: 0, velocityY: 0 };
+export function throwVelocity(samples: PointerSample[], releaseTime: number): Velocity {
+  const recent = samples.filter(sample => releaseTime - sample.time <= throwSampleMilliseconds);
+  const first = recent.at(0);
+  const last = recent.at(-1);
+  if (!first || !last) return { velocityX: 0, velocityY: 0 };
 
-  const first = samples.find(sample => last.time - sample.time <= throwSampleMilliseconds) ?? last;
-  const seconds = (last.time - first.time) / 1000;
+  const seconds = (releaseTime - first.time) / 1000;
   if (seconds <= 0) return { velocityX: 0, velocityY: 0 };
 
   const velocityX = (last.x - first.x) / seconds;

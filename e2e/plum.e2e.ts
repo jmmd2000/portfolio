@@ -50,6 +50,21 @@ test("feeding her raises her food, plays her eating sprite and counts the cooldo
   await expect(feedButton).toContainText(/\d+s/);
 });
 
+test("pressing a button from the keyboard keeps focus on it while it can't be pressed again", async ({ page }) => {
+  await setPlum({ food: 30, happiness: 50, energy: 100 });
+  await page.goto("/");
+
+  for (const name of ["Feed", "Pet", "Play"]) {
+    const button = band(page).getByRole("button", { name });
+    await expect(button).toBeEnabled();
+    await button.press("Enter");
+
+    await expect(button).toContainText(/\d+s/);
+    await expect(button).toBeDisabled();
+    await expect(button).toBeFocused();
+  }
+});
+
 test("she refuses food when she's full, and the button stays free", async ({ page }) => {
   await setPlum({ food: 100, happiness: 50, energy: 100 });
   await page.goto("/");
