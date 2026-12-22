@@ -1,6 +1,7 @@
+import type { MusicResult } from "$lib/schemas/musicSearch";
 import { coverRequestMilliseconds, maxCoverResults, type CoverResult } from "$lib/server/covers/coverResult";
 import { createAccessToken, type AccessToken } from "./accessToken";
-import { parseAlbum, parseAlbums, parseTrack, type SpotifyItem } from "./items";
+import { parseAlbum, parseAlbums, parseMusicSearch, parseTrack, type SpotifyItem } from "./items";
 import { parseNowPlaying, type NowPlaying } from "./nowPlaying";
 
 export interface SpotifyClientOptions {
@@ -18,6 +19,8 @@ export interface SpotifyClient {
   getNowPlaying(): Promise<NowPlaying | null>;
   /** Albums matching the words, for the admin's cover search. Throws when Spotify fails, so the admin can be told */
   searchAlbums(query: string): Promise<CoverResult[]>;
+  /** Up to five songs and five albums matching the words, for the article editor. Throws when Spotify fails */
+  searchMusic(query: string): Promise<MusicResult[]>;
   /** One album by its ID, or null when Spotify has no album with that ID. Throws when Spotify fails */
   getAlbum(id: string): Promise<SpotifyItem | null>;
   /** One song by its ID, or null when Spotify has no song with that ID. Throws when Spotify fails */
@@ -26,6 +29,7 @@ export interface SpotifyClient {
 
 const answerLifetimeMilliseconds = 30_000;
 const timeoutMilliseconds = 1_500;
+const maxResultsOfEachKind = 5;
 
 interface CachedAnswer {
   answer: Promise<NowPlaying | null>;
@@ -99,6 +103,14 @@ export function createSpotifyClient(options: SpotifyClientOptions): SpotifyClien
       if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
 
       return parseAlbums(await response.json());
+    },
+
+    async searchMusic(query) {
+      const parameters = new URLSearchParams({ q: query, type: "album,track", limit: String(maxResultsOfEachKind) });
+      const response = await askAPI(`/v1/search?${parameters}`, appToken, AbortSignal.timeout(coverRequestMilliseconds));
+      if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
+
+      return parseMusicSearch(await response.json());
     },
 
     async getAlbum(id) {

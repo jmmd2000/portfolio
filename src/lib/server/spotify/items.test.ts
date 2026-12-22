@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAlbum, parseAlbums, parseSpotifyReference, parseTrack } from "./items";
+import { parseAlbum, parseAlbums, parseMusicSearch, parseSpotifyReference, parseTrack } from "./items";
 
 function images(...widths: number[]) {
   return widths.map(width => ({ url: `https://i.scdn.co/image/${width}`, width, height: width }));
@@ -82,6 +82,54 @@ describe("parseTrack", () => {
       releaseYear: 2011,
       coverURL: "https://i.scdn.co/image/300",
     });
+  });
+});
+
+describe("parseMusicSearch", () => {
+  const song = {
+    id: "4fbvXwMTXPWaFyaMWUm9CR",
+    name: "Cobra",
+    artists: [{ name: "Geese" }],
+    album: { name: "Getting Killed", release_date: "2025-09-26", images: images(640, 300, 64) },
+  };
+  const album = {
+    id: "0eeXb23yMW6EaIgm63xxPC",
+    name: "Getting Killed",
+    release_date: "2025-09-26",
+    artists: [{ name: "Geese" }],
+    images: images(640, 300, 64),
+  };
+
+  function answer(songs: unknown[], albums: unknown[]) {
+    return { tracks: { items: songs }, albums: { items: albums } };
+  }
+
+  it("gives the songs then the albums, each with its kind, ID and details", () => {
+    expect(parseMusicSearch(answer([song], [album]))).toEqual([
+      { kind: "track", id: song.id, name: "Cobra", artists: ["Geese"], albumName: "Getting Killed", releaseYear: 2025, coverURL: "https://i.scdn.co/image/300" },
+      { kind: "album", id: album.id, name: "Getting Killed", artists: ["Geese"], albumName: null, releaseYear: 2025, coverURL: "https://i.scdn.co/image/300" },
+    ]);
+  });
+
+  it("keeps the first of two songs with the same name, artists and album, and of two albums with the same name, artists and year", () => {
+    const sameSong = { ...song, id: "5Qv2Nby1xTr9pQyjkrc94J", album: { ...song.album, release_date: "2026-01-01" } };
+    const sameAlbum = { ...album, id: "5vkqYmiPBYLaalcmjujWxK", release_date: "2025-12-01" };
+
+    const results = parseMusicSearch(answer([song, sameSong], [album, sameAlbum]));
+
+    expect(results.map(result => result.id)).toEqual([song.id, album.id]);
+  });
+
+  it("keeps a song on another album, an album from another year, and one by other artists", () => {
+    const onSingle = { ...song, id: "5Qv2Nby1xTr9pQyjkrc94J", album: { ...song.album, name: "Cobra" } };
+    const cover = { ...song, id: "0YJ9FWWHn9EfnN0lHwbzvV", artists: [{ name: "Geese" }, { name: "Goose" }] };
+    const reissue = { ...album, id: "5vkqYmiPBYLaalcmjujWxK", release_date: "2035" };
+
+    expect(parseMusicSearch(answer([song, onSingle, cover], [album, reissue]))).toHaveLength(5);
+  });
+
+  it("throws for an answer that isn't a search", () => {
+    expect(() => parseMusicSearch({ error: { status: 500 } })).toThrow();
   });
 });
 
