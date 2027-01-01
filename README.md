@@ -1,7 +1,7 @@
 # jamesmddoyle.com
 
-Personal portfolio site to showcase projects, experience, education, and skills.
+My personal site, with my projects, CV, articles and a pixel cat called Plum. Built with SvelteKit and PostgreSQL.
 
-## Commands
+**[jamesmddoyle.com](https://jamesmddoyle.com)**
 
-- `pnpm deadcode`: list unused files, exports and packages with knip.
+![The home page](.github/home.png)
