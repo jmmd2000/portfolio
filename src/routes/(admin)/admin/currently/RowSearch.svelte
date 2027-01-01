@@ -177,7 +177,6 @@
     font-size: 1rem;
     font-weight: 700;
     line-height: 1.2;
-    text-transform: none;
   }
 
   .search {

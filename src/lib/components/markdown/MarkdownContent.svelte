@@ -229,7 +229,6 @@
         font-size: var(--type-medium);
         font-weight: 900;
         line-height: 0.95;
-        text-transform: uppercase;
         text-wrap: balance;
       }
 
@@ -375,7 +374,6 @@
           font-size: var(--type-medium);
           font-weight: 800;
           line-height: 1.05;
-          text-transform: uppercase;
         }
       }
 
@@ -410,7 +408,6 @@
         font-family: var(--font-display);
         font-size: 1.125rem;
         font-weight: 800;
-        text-transform: uppercase;
 
         &:not([align]) {
           text-align: start;
@@ -455,7 +452,6 @@
         font-size: 0.8125rem;
         font-weight: 600;
         letter-spacing: 0.06em;
-        text-transform: uppercase;
       }
 
       pre {

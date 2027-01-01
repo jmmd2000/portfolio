@@ -181,7 +181,6 @@ h4 {
   font-family: var(--font-display);
   font-weight: 800;
   line-height: 0.95;
-  text-transform: uppercase;
   text-wrap: balance;
 }
 
@@ -218,7 +217,6 @@ a {
   font-size: var(--type-label);
   font-weight: 800;
   line-height: 1.1;
-  text-transform: uppercase;
 }
 
 .section-title {
@@ -228,14 +226,13 @@ a {
   line-height: 0.85;
 }
 
-/* The name of a project, an article or a thing: normal case, in the body font */
+/* The name of a project, an article or a thing, in the body font */
 .item-name {
   font-family: var(--font-body);
   font-size: var(--type-name);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.015em;
-  text-transform: none;
   overflow-wrap: anywhere;
 }
 

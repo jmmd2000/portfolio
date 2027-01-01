@@ -566,7 +566,6 @@
 
   .control-name {
     font: 900 1.75rem / 0.95 var(--font-display);
-    text-transform: uppercase;
   }
 
   .meter {

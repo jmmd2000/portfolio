@@ -34,7 +34,6 @@
     font-size: clamp(2rem, 3.6vw, 3rem);
     font-weight: 900;
     line-height: 1;
-    text-transform: uppercase;
     white-space: nowrap;
   }
 

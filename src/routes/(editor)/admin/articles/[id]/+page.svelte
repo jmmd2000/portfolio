@@ -441,7 +441,6 @@
     font-size: var(--type-medium);
     font-weight: 900;
     line-height: 1.1;
-    text-transform: uppercase;
     caret-color: var(--red);
 
     &::placeholder {

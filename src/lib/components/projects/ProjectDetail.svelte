@@ -126,7 +126,6 @@
     font-weight: 900;
     line-height: 1;
     text-align: center;
-    text-transform: uppercase;
     overflow-wrap: anywhere;
   }
 

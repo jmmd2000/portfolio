@@ -39,7 +39,6 @@
       font-family: var(--font-display);
       font-size: var(--type-label);
       font-weight: 800;
-      text-transform: uppercase;
     }
 
     dd {
